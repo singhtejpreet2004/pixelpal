@@ -4,6 +4,8 @@
 //! M1 scope: the transparent always-on-top overlay, the sprite runtime's host
 //! window, click-through hit-testing, drag-to-move, and position persistence.
 
+mod bus;
+mod hooks;
 mod overlay;
 mod state;
 mod tray;
@@ -61,12 +63,21 @@ fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
-/// Lets the frontend expose developer affordances (currently a right-click
-/// quit) only in `tauri dev`. Until the tray arrives in M2 there is otherwise
-/// no way to stop a dock-less app from inside the app.
+/// Installs PixelPal's hooks into ~/.claude/settings.json. Backs up first and
+/// is safe to run repeatedly. Driven by the tray today, by onboarding in M7.
 #[tauri::command]
-fn is_debug() -> bool {
-    cfg!(debug_assertions)
+fn install_hooks() -> Result<hooks::InstallReport, String> {
+    hooks::install()
+}
+
+#[tauri::command]
+fn uninstall_hooks() -> Result<(), String> {
+    hooks::uninstall()
+}
+
+#[tauri::command]
+fn hooks_status() -> hooks::HookStatus {
+    hooks::status()
 }
 
 pub fn run() {
@@ -76,6 +87,7 @@ pub fn run() {
     let summon = Shortcut::new(Some(Modifiers::ALT | Modifiers::SUPER), Code::KeyP);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -100,7 +112,9 @@ pub fn run() {
             set_hit_rect,
             set_drag,
             quit_app,
-            is_debug,
+            install_hooks,
+            uninstall_hooks,
+            hooks_status,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.
@@ -123,11 +137,18 @@ pub fn run() {
             place_window(&window, saved);
 
             tray::build(app.handle())?;
+            bus::spawn(app.handle().clone());
             overlay::spawn_hit_test_loop(app.handle().clone(), OVERLAY_LABEL.to_string());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running PixelPal");
+        .build(tauri::generate_context!())
+        .expect("error while building PixelPal")
+        .run(|_app, event| {
+            // Leave no stale socket behind for the next launch to trip over.
+            if matches!(event, tauri::RunEvent::Exit) {
+                bus::cleanup();
+            }
+        });
 }
 
 /// Restores the saved position, or parks the pet in the bottom-right corner on

@@ -13,7 +13,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, 
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, Wry};
 
-use crate::{AppState, OVERLAY_LABEL};
+use crate::{hooks, AppState, OVERLAY_LABEL};
 
 /// Menu labels only. `ui/characters.js` remains the source of truth for the
 /// companion's voice (hellos, quips, break lines) — Rust never speaks for the
@@ -112,6 +112,29 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         weapon_items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
     let weapons = Submenu::with_id_and_items(app, "weapons", "Arm weapon", true, &weapon_refs)?;
 
+    let hook_status = hooks::status();
+    let install = MenuItem::with_id(
+        app,
+        "hooks:install",
+        if hook_status.installed { "Reinstall hooks" } else { "Install hooks…" },
+        true,
+        None::<&str>,
+    )?;
+    let remove = MenuItem::with_id(
+        app,
+        "hooks:remove",
+        "Remove hooks",
+        hook_status.installed,
+        None::<&str>,
+    )?;
+    let claude = Submenu::with_id_and_items(
+        app,
+        "claude",
+        "Claude Code",
+        true,
+        &[&install as &dyn tauri::menu::IsMenuItem<Wry>, &remove],
+    )?;
+
     let mute = CheckMenuItem::with_id(app, "mute", "Mute sound", true, muted, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
         app,
@@ -130,6 +153,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::separator(app)?,
             &characters,
             &weapons,
+            &PredefinedMenuItem::separator(app)?,
+            &claude,
             &PredefinedMenuItem::separator(app)?,
             &mute,
             &autostart,
@@ -181,6 +206,8 @@ fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
         "show" => toggle_overlay(app),
         "mute" => toggle_mute(app),
         "autostart" => toggle_autostart(app),
+        "hooks:install" => install_hooks(app),
+        "hooks:remove" => remove_hooks(app),
         _ => {
             if let Some(character) = id.strip_prefix("character:") {
                 select_character(app, character);
@@ -230,6 +257,84 @@ fn toggle_mute(app: &AppHandle) {
         guard.sound_muted
     };
     let _ = app.emit(EVENT_MUTE, muted);
+}
+
+/// Editing ~/.claude/settings.json is the user's file, not ours — so it is
+/// always confirmed first, and the dialog names the backup it will take.
+fn install_hooks(app: &AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let app = app.clone();
+    app.clone()
+        .dialog()
+        .message(
+            "PixelPal will add its hooks to ~/.claude/settings.json so the companion can react to \
+             your Claude Code sessions.\n\nYour existing settings and hooks are kept, and a \
+             timestamped backup is written first.",
+        )
+        .title("Install Claude Code hooks?")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Cancel".into()))
+        .show(move |confirmed| {
+            if !confirmed {
+                return;
+            }
+            match hooks::install() {
+                Ok(report) => {
+                    set_enabled(&app, "hooks:remove", true);
+                    set_text(&app, "hooks:install", "Reinstall hooks");
+                    notify(&app, "Hooks installed", &format!("Backup: {}", report
+                        .backup_path
+                        .unwrap_or_else(|| "none needed".to_string())));
+                }
+                Err(err) => notify(&app, "Could not install hooks", &err),
+            }
+        });
+}
+
+fn remove_hooks(app: &AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let app = app.clone();
+    app.clone()
+        .dialog()
+        .message("Remove PixelPal's hooks from ~/.claude/settings.json? Everything else in the file is left alone.")
+        .title("Remove Claude Code hooks?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Remove".into(), "Cancel".into()))
+        .show(move |confirmed| {
+            if !confirmed {
+                return;
+            }
+            match hooks::uninstall() {
+                Ok(()) => {
+                    set_enabled(&app, "hooks:remove", false);
+                    set_text(&app, "hooks:install", "Install hooks…");
+                    notify(&app, "Hooks removed", "PixelPal will stop reacting to Claude Code.");
+                }
+                Err(err) => notify(&app, "Could not remove hooks", &err),
+            }
+        });
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog().message(body).title(title).blocking_show();
+}
+
+fn submenu_item(app: &AppHandle, submenu_id: &str, id: &str) -> Option<tauri::menu::MenuItemKind<Wry>> {
+    let menu = app.try_state::<TrayMenu>()?;
+    menu.0.get(submenu_id)?.as_submenu()?.get(id)
+}
+
+fn set_enabled(app: &AppHandle, id: &str, enabled: bool) {
+    if let Some(item) = submenu_item(app, "claude", id).and_then(|i| i.as_menuitem().cloned()) {
+        let _ = item.set_enabled(enabled);
+    }
+}
+
+fn set_text(app: &AppHandle, id: &str, text: &str) {
+    if let Some(item) = submenu_item(app, "claude", id).and_then(|i| i.as_menuitem().cloned()) {
+        let _ = item.set_text(text);
+    }
 }
 
 fn is_autostart_enabled(app: &AppHandle) -> bool {

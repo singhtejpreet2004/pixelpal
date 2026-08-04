@@ -1,0 +1,114 @@
+//! `pixelpal-emit` — the hook shim.
+//!
+//! Claude Code runs this on every hook, so its entire job is: write one JSON
+//! line to PixelPal's unix socket and get out of the way. Design rules, in
+//! priority order:
+//!
+//! 1. **Never break a Claude session.** If PixelPal isn't running, the socket is
+//!    missing, or anything at all goes wrong, exit 0 in silence. A desktop pet
+//!    is never worth failing a hook over.
+//! 2. **Never block.** Connect and write under short timeouts; a hung reader
+//!    must not stall the user's terminal.
+//! 3. **Stay tiny.** std + serde_json, no async runtime, no Tauri.
+//!
+//! Usage:
+//!   pixelpal-emit <event> [--tool <name>] [--message <text>]
+//!
+//! On `tool_end`, hook JSON arriving on stdin is inspected for a failed tool
+//! result; if found, the event is upgraded to `error` so the pet can freak out
+//! (HANDOFF §3a, "error result detected").
+
+use std::io::{IsTerminal, Read, Write};
+use std::os::unix::net::UnixStream;
+use std::time::Duration;
+
+/// The one event bus. Shared with the app; keep in sync with `bus.rs`.
+const SOCKET_PATH: &str = "/tmp/pixelpal.sock";
+
+/// Generous enough for a local socket, short enough to never be noticed.
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(50);
+const WRITE_TIMEOUT: Duration = Duration::from_millis(50);
+
+/// Hook payloads are small; cap the read so a pathological tool result cannot
+/// make the shim expensive.
+const MAX_STDIN: u64 = 256 * 1024;
+
+const EVENT_TOOL_END: &str = "tool_end";
+const EVENT_ERROR: &str = "error";
+
+fn main() {
+    // Every path below is infallible-by-design: emit() swallows its own errors.
+    let mut args = std::env::args().skip(1);
+    let Some(event) = args.next() else { return };
+
+    let mut tool = None;
+    let mut message = None;
+    while let Some(flag) = args.next() {
+        match flag.as_str() {
+            "--tool" => tool = args.next(),
+            "--message" => message = args.next(),
+            _ => {}
+        }
+    }
+
+    let event = if event == EVENT_TOOL_END && stdin_reports_error() {
+        EVENT_ERROR.to_string()
+    } else {
+        event
+    };
+
+    emit(&event, tool.as_deref(), message.as_deref());
+}
+
+/// Reads the hook's stdin payload (if any) and reports whether the tool failed.
+///
+/// Claude Code hands PostToolUse hooks a JSON object containing `tool_response`.
+/// Only explicit failure flags count — inferring failure from stderr would make
+/// the pet panic over harmless warnings.
+fn stdin_reports_error() -> bool {
+    // Run by hand from a terminal there is no payload, and reading would block
+    // until the user pressed Ctrl-D. Hooks always pipe their JSON in.
+    if std::io::stdin().is_terminal() {
+        return false;
+    }
+
+    let mut raw = String::new();
+    if std::io::stdin()
+        .take(MAX_STDIN)
+        .read_to_string(&mut raw)
+        .is_err()
+        || raw.is_empty()
+    {
+        return false;
+    }
+
+    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    let response = &payload["tool_response"];
+    response["is_error"].as_bool() == Some(true) || response["success"].as_bool() == Some(false)
+}
+
+/// Writes one JSON line to the bus. Silent on every failure, by design.
+fn emit(event: &str, tool: Option<&str>, message: Option<&str>) {
+    let mut line = serde_json::Map::new();
+    line.insert("event".into(), serde_json::Value::String(event.to_string()));
+    if let Some(tool) = tool {
+        line.insert("tool".into(), serde_json::Value::String(tool.to_string()));
+    }
+    if let Some(message) = message {
+        line.insert("message".into(), serde_json::Value::String(message.to_string()));
+    }
+    let Ok(mut body) = serde_json::to_string(&serde_json::Value::Object(line)) else {
+        return;
+    };
+    body.push('\n');
+
+    // UnixStream has no connect_timeout; the connect itself is a local, instant
+    // operation, and a missing socket fails immediately rather than hanging.
+    let Ok(mut stream) = UnixStream::connect(SOCKET_PATH) else { return };
+    let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
+    let _ = stream.set_read_timeout(Some(CONNECT_TIMEOUT));
+    let _ = stream.write_all(body.as_bytes());
+    let _ = stream.flush();
+}

@@ -1,0 +1,15 @@
+# Workspace root. `pixelpal-emit` must build next to the app binary so the app
+# can find it (and install it to ~/.pixelpal/bin) without hunting for a path.
+[workspace]
+resolver = "2"
+members = ["src-tauri", "cli/pixelpal-emit"]
+
+# Profiles only take effect at the workspace root, so both crates share these.
+# Size matters for a ~10 MB menu-bar app; speed matters because pixelpal-emit
+# runs on every single Claude Code hook.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

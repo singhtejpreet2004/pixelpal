@@ -140,3 +140,67 @@ per-weapon scare line, 5 s auto-disarm — because all of that is mode-machine
 behaviour that belongs to M2. The strike itself (prompt injection, the gun's
 50/50, effort re-rolls) is M5 and is deliberately absent: `poke()` returns
 `true` for "this was a strike" and does nothing else yet.
+
+## M3 — Claude Code hooks integration
+
+### One socket, JSON lines
+
+Hooks, the MCP server (M4) and the tray all need to poke the same state machine.
+A single append-only stream on `/tmp/pixelpal.sock` keeps ordering sane and makes
+the running app debuggable from a terminal:
+
+```sh
+echo '{"event":"prompt"}' | nc -U /tmp/pixelpal.sock
+```
+
+`/tmp` is world-writable, so the socket is chmod 0600 — otherwise any local user
+could drive your companion. A socket left behind by a crash is cleared before
+binding, since otherwise `bind()` would fail with EADDRINUSE forever.
+
+### The shim's job is to get out of the way
+
+`pixelpal-emit` runs on *every* hook, so it is std + serde_json, no async
+runtime, no Tauri. Measured at **2.75 ms** per invocation against a 2.1 ms bare
+`/usr/bin/true` baseline on an M4 Pro — about 0.65 ms of actual work, inside the
+brief's 5 ms budget.
+
+Its first rule is that it must never break a Claude session: missing socket,
+missing app, malformed anything — it exits 0 in silence. A desktop pet is never
+worth failing a hook over.
+
+### Error detection reads the hook payload
+
+HANDOFF §3a wants `freak` on an "error result detected", but Claude Code has no
+error hook. So `tool_end` inspects the PostToolUse JSON on stdin and upgrades
+itself to `error` when `tool_response.is_error` is true or
+`tool_response.success` is false. Only explicit failure flags count — inferring
+failure from stderr would have the pet panicking over harmless warnings. Reading
+stdin is skipped when it is a terminal, or running the shim by hand would block
+until Ctrl-D.
+
+### `PreToolUse` matches only working tools
+
+`Bash|Edit|Write`, not everything. Matching every tool would put the pet at its
+laptop for trivia like `Read`, and `work` would stop meaning anything.
+
+### settings.json is the user's file
+
+Every install backs up to a timestamped sibling first, merges rather than
+replaces, and is identified by the `pixelpal-emit` marker so it can be removed
+again exactly. Installing three times leaves one copy; a user's own `Stop` hook
+survives alongside ours; a settings file we cannot parse is refused rather than
+clobbered. The merge is a pure function (`apply_hooks` / `strip_hooks`) precisely
+so those guarantees are unit-tested rather than asserted.
+
+The shim is copied to `~/.pixelpal/bin/pixelpal-emit` and hooks reference that
+absolute path, so hooks keep working after `cargo clean` or a rebuild. Both tray
+actions are confirmed first, because this is not our file to edit.
+
+### `celebrate` reuses `irr`
+
+`sprites.js` is frozen and has no celebrate loop. HANDOFF §4 already sanctions
+reusing "`irr`-style arm raise" for the jump/wave, so `done` does the same. The
+confetti that really sells a celebration is M6/M7's job. `CELEBRATE_MS` and
+`PANIC_MS` are the one pair of timings not fixed by HANDOVER — the chat demo
+paces these by reply length, which the overlay has no equivalent of — so they
+are tuned to read clearly at the 150 ms tick.

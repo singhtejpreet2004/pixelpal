@@ -19,6 +19,7 @@ const CLICK_SUPPRESS_MS = 150;
 const EVENT_CHARACTER = 'pixelpal://character';
 const EVENT_ARM = 'pixelpal://arm';
 const EVENT_MUTE = 'pixelpal://mute';
+const EVENT_HOOK = 'pixelpal://hook';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
@@ -147,7 +148,7 @@ function reportError(err) {
 // ---------- boot ----------
 
 async function boot() {
-  const [state, debug] = await Promise.all([invoke('load_overlay_state'), invoke('is_debug')]);
+  const state = await invoke('load_overlay_state');
   soundMuted = state.sound_muted ?? false;
 
   companion = new Companion(canvas, state.character);
@@ -173,13 +174,11 @@ async function boot() {
   await listen(EVENT_MUTE, (event) => {
     soundMuted = event.payload;
   });
+  await listen(EVENT_HOOK, (event) => machine.applyHookEvent(event.payload));
 
-  // The WebView's own context menu has no place on a desktop pet. In dev it is
-  // replaced by a quick quit; released builds quit from the tray.
-  document.addEventListener('contextmenu', (event) => {
-    event.preventDefault();
-    if (debug) invoke('quit_app').catch(reportError);
-  });
+  // The WebView's own context menu has no place on a desktop pet. Quitting
+  // lives in the tray now, so right-clicking the pet does nothing at all.
+  document.addEventListener('contextmenu', (event) => event.preventDefault());
 }
 
 boot().catch(reportError);

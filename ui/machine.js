@@ -36,6 +36,13 @@ export const DEFAULT_SLEEP_DELAY_MS = 25000;
 const FIRST_QUIP_DELAY_MS = 8000;
 const FIRST_BREAK_DELAY_MS = 14000;
 
+// Hook-driven one-shots. HANDOVER fixes no duration for these (they don't exist
+// in the chat demo, where a reply's length sets the pace), so they are tuned to
+// read clearly at the 150 ms tick: long enough to register, short enough that
+// the pet is back to work before you look away.
+const CELEBRATE_MS = 1800;
+const PANIC_MS = 1200;
+
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export class CompanionMachine {
@@ -70,6 +77,8 @@ export class CompanionMachine {
     this.disarmTimer = null;
     /** Mode to return to after a drag. */
     this.heldFrom = null;
+    /** While set, a one-shot animation owns the pet and blocks transitions. */
+    this.holdUntil = 0;
   }
 
   get character() {
@@ -100,6 +109,17 @@ export class CompanionMachine {
     this.companion.advance();
 
     if (this.bubble.visible && now > this.bubbleUntil) this.bubble.clear();
+
+    // A one-shot (celebrate, panic) owns the pet until it expires — no quips,
+    // no breaks, no sleeping through your own celebration.
+    if (this.holdUntil) {
+      if (now > this.holdUntil) {
+        this.holdUntil = 0;
+        this.setMode(this.restingMode());
+      }
+      this.companion.paint();
+      return;
+    }
 
     if (mode === 'idle' && !this.busy && !armed && !this.bubble.visible && now > this.nextQuipAt) {
       this.nextQuipAt = now + QUIP_MIN_GAP_MS + Math.random() * QUIP_GAP_JITTER_MS;
@@ -237,6 +257,82 @@ export class CompanionMachine {
     this.busy = false;
     this.lastAct = Date.now();
     if (this.companion.mode !== 'held') this.setMode(this.restingMode(), text);
+  }
+
+  // ---------- Claude Code events (M3) ----------
+
+  /**
+   * Plays a one-shot animation that outranks the idle behaviours, then falls
+   * back to whatever the pet should be doing.
+   */
+  hold(mode, durationMs, text) {
+    this.lastAct = Date.now();
+    this.holdUntil = this.lastAct + durationMs;
+    this.setMode(mode, text);
+  }
+
+  /**
+   * Applies one event from the bus. The map is HANDOFF §3a.
+   *
+   * @param {{event: string, tool?: string, message?: string}} hook
+   */
+  applyHookEvent(hook) {
+    switch (hook.event) {
+      // A new session is the companion arriving for work all over again.
+      case 'session_start':
+        this.busy = false;
+        this.holdUntil = 0;
+        this.disarm({ silent: true });
+        this.setMode('land', 'incoming…');
+        break;
+      case 'prompt':
+        this.setBusy('think');
+        break;
+      case 'tool_start':
+        this.setBusy('work');
+        break;
+      case 'tool_end':
+        this.setBusy('think');
+        break;
+      case 'done':
+        this.celebrate(hook.message);
+        break;
+      case 'attention':
+        this.attention(hook.message);
+        break;
+      case 'error':
+        this.panic(hook.message);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Task finished.
+   *
+   * sprites.js has no `celebrate` loop and is frozen, so this reuses `irr`'s
+   * arm-raise — exactly the substitution HANDOFF §4 sanctions for the jump/wave
+   * ("`irr`-style arm raise reused"). Confetti, which is what really sells the
+   * celebration, is M6/M7's job.
+   */
+  celebrate(text) {
+    this.busy = false;
+    this.hold('irr', CELEBRATE_MS, text ?? 'done ✓');
+  }
+
+  /** Claude needs the user: permission prompt, or waiting on input. */
+  attention(text) {
+    this.holdUntil = 0;
+    this.busy = true;
+    this.busyMode = 'scared';
+    this.lastAct = Date.now();
+    this.setMode('scared', text ?? 'hey! it needs you.');
+  }
+
+  /** A tool call came back failed. */
+  panic(text) {
+    this.hold('freak', PANIC_MS, text ?? 'IT BROKE. IT BROKE.');
   }
 
   destroy() {
