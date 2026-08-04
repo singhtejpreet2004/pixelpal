@@ -6,11 +6,14 @@
 
 mod bus;
 mod hooks;
+mod mcp;
 mod overlay;
 mod state;
+mod status;
 mod tray;
 
 use overlay::{HitRect, Interaction};
+use status::Status;
 use state::{PersistedState, Position};
 
 use std::sync::Mutex;
@@ -80,6 +83,29 @@ fn hooks_status() -> hooks::HookStatus {
     hooks::status()
 }
 
+/// Registers the MCP server with Claude Code, so Claude can talk to its body.
+#[tauri::command]
+fn install_mcp() -> Result<String, String> {
+    mcp::install()
+}
+
+/// The overlay pushes its mode here so `get_companion_status` can answer
+/// truthfully — the mode machine lives in the WebView, but MCP asks Rust.
+#[tauri::command]
+fn report_mood(status: tauri::State<'_, Status>, mood: String, armed: Option<String>) {
+    status.set_mood(mood, armed);
+}
+
+#[tauri::command]
+fn note_poke(status: tauri::State<'_, Status>) {
+    status.note_poke();
+}
+
+#[tauri::command]
+fn note_strike(status: tauri::State<'_, Status>) {
+    status.note_strike();
+}
+
 pub fn run() {
     let persisted = PersistedState::load();
 
@@ -105,6 +131,7 @@ pub fn run() {
         )
         .manage(AppState(Mutex::new(persisted)))
         .manage(Interaction::default())
+        .manage(Status::default())
         .invoke_handler(tauri::generate_handler![
             load_overlay_state,
             move_overlay,
@@ -115,6 +142,10 @@ pub fn run() {
             install_hooks,
             uninstall_hooks,
             hooks_status,
+            install_mcp,
+            report_mood,
+            note_poke,
+            note_strike,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.
@@ -135,6 +166,10 @@ pub fn run() {
 
             let saved = app.state::<AppState>().0.lock().ok().and_then(|s| s.position);
             place_window(&window, saved);
+
+            if let Ok(guard) = app.state::<AppState>().0.lock() {
+                app.state::<Status>().set_character(guard.character.clone());
+            }
 
             tray::build(app.handle())?;
             bus::spawn(app.handle().clone());

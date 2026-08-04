@@ -127,12 +127,18 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         hook_status.installed,
         None::<&str>,
     )?;
+    let mcp_item = MenuItem::with_id(app, "mcp:install", "Install MCP server…", true, None::<&str>)?;
     let claude = Submenu::with_id_and_items(
         app,
         "claude",
         "Claude Code",
         true,
-        &[&install as &dyn tauri::menu::IsMenuItem<Wry>, &remove],
+        &[
+            &install as &dyn tauri::menu::IsMenuItem<Wry>,
+            &remove,
+            &PredefinedMenuItem::separator(app)?,
+            &mcp_item,
+        ],
     )?;
 
     let mute = CheckMenuItem::with_id(app, "mute", "Mute sound", true, muted, None::<&str>)?;
@@ -208,6 +214,7 @@ fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
         "autostart" => toggle_autostart(app),
         "hooks:install" => install_hooks(app),
         "hooks:remove" => remove_hooks(app),
+        "mcp:install" => install_mcp(app),
         _ => {
             if let Some(character) = id.strip_prefix("character:") {
                 select_character(app, character);
@@ -229,7 +236,7 @@ pub fn toggle_overlay(app: &AppHandle) {
     }
 }
 
-fn select_character(app: &AppHandle, character: &str) {
+pub fn select_character(app: &AppHandle, character: &str) {
     {
         let state = app.state::<AppState>();
         let Ok(mut guard) = state.0.lock() else { return };
@@ -311,6 +318,34 @@ fn remove_hooks(app: &AppHandle) {
                     notify(&app, "Hooks removed", "PixelPal will stop reacting to Claude Code.");
                 }
                 Err(err) => notify(&app, "Could not remove hooks", &err),
+            }
+        });
+}
+
+/// Registers the MCP server so Claude can drive the companion deliberately.
+/// Confirmed like the hooks: it edits Claude Code's own configuration.
+fn install_mcp(app: &AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let app = app.clone();
+    app.clone()
+        .dialog()
+        .message(
+            "PixelPal will register its MCP server with Claude Code, so Claude can speak through \
+             the companion, set its mood, and find out when you have hit it.\n\nThis runs \
+             `claude mcp add pixelpal` at user scope.",
+        )
+        .title("Install the MCP server?")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Cancel".into()))
+        .show(move |confirmed| {
+            if !confirmed {
+                return;
+            }
+            match crate::mcp::install() {
+                Ok(message) => notify(&app, "MCP server installed", &format!(
+                    "{message}\n\nRestart your Claude Code session to pick it up."
+                )),
+                Err(err) => notify(&app, "Could not install the MCP server", &err),
             }
         });
 }

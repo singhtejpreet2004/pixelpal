@@ -20,6 +20,7 @@ const EVENT_CHARACTER = 'pixelpal://character';
 const EVENT_ARM = 'pixelpal://arm';
 const EVENT_MUTE = 'pixelpal://mute';
 const EVENT_HOOK = 'pixelpal://hook';
+const EVENT_MCP = 'pixelpal://mcp';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
@@ -32,6 +33,17 @@ let machine;
 let lastHitRect = null;
 /** M6 owns playback; M2 only has to remember the setting. */
 let soundMuted = false;
+/** Last mood pushed to Rust, so get_companion_status can answer truthfully. */
+let lastReported = null;
+
+/** The mode machine lives here, but MCP asks Rust — so keep Rust informed. */
+function reportMood() {
+  const mood = companion.mode;
+  const armed = machine.armed ?? null;
+  if (lastReported && lastReported.mood === mood && lastReported.armed === armed) return;
+  lastReported = { mood, armed };
+  invoke('report_mood', { mood, armed }).catch(reportError);
+}
 
 /**
  * The sprite's opaque box in window coordinates (CSS px from the window's
@@ -124,7 +136,9 @@ function onPointerUp(event) {
   grab = null;
   invoke('set_drag', { active: false }).catch(reportError);
   if (!dragging) {
-    machine.poke();
+    // A poke on an armed companion is a strike; Claude can ask about both.
+    const struck = machine.poke();
+    invoke(struck ? 'note_strike' : 'note_poke').catch(reportError);
     return;
   }
   dragging = false;
@@ -161,6 +175,7 @@ async function boot() {
   setInterval(() => {
     machine.tick();
     reportHitRect();
+    reportMood();
   }, TICK_MS);
 
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -175,6 +190,7 @@ async function boot() {
     soundMuted = event.payload;
   });
   await listen(EVENT_HOOK, (event) => machine.applyHookEvent(event.payload));
+  await listen(EVENT_MCP, (event) => machine.applyMcpCall(event.payload));
 
   // The WebView's own context menu has no place on a desktop pet. Quitting
   // lives in the tray now, so right-clicking the pet does nothing at all.

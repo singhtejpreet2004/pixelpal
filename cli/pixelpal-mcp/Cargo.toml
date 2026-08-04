@@ -1,0 +1,13 @@
+[package]
+name = "pixelpal-mcp"
+version = "0.1.0"
+description = "MCP server that lets Claude Code talk to its PixelPal companion."
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+
+# Hand-rolled JSON-RPC over stdio rather than an MCP framework: the protocol
+# surface we need is initialize / tools/list / tools/call, and pulling in an
+# async runtime for three methods would triple the binary for nothing.
+[dependencies]
+serde_json = "1"

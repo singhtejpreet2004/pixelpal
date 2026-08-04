@@ -204,3 +204,59 @@ confetti that really sells a celebration is M6/M7's job. `CELEBRATE_MS` and
 `PANIC_MS` are the one pair of timings not fixed by HANDOVER — the chat demo
 paces these by reply length, which the overlay has no equivalent of — so they
 are tuned to read clearly at the 150 ms tick.
+
+## M4 — MCP server
+
+### Hand-rolled JSON-RPC, not a framework
+
+`pixelpal-mcp` is std + serde_json. The MCP surface it needs is `initialize`,
+`tools/list`, `tools/call` and `ping`; an MCP framework would bring an async
+runtime along for four methods. stdout carries protocol only — every diagnostic
+goes to stderr, because one stray `println!` corrupts the stream and takes the
+session's whole tool layer down with it.
+
+`initialize` echoes the client's protocol revision when it is one we know, so a
+client is never forced to downgrade.
+
+### The bus learned to answer
+
+Hooks are one-way, but `get_companion_status` needs a reply. A bus line is now
+either an event (`{"event": …}`, forwarded to the overlay) or a query
+(`{"query": "status"}`, answered with one JSON line on the same connection).
+That keeps a single socket serving both directions rather than growing a second
+channel.
+
+### Status lives in Rust, the mode machine lives in the WebView
+
+MCP asks Rust, but the modes are the frontend's. So the overlay pushes its mood
+and armed weapon to Rust whenever they change (deduplicated, so it is one IPC
+call per actual transition, not one per tick). Pokes and strikes are counted in
+Rust because the counters are *deltas* — "since you last asked" — and reading
+them clears them, which only works if one side owns them.
+
+### Some tools are handled Rust-side
+
+`switch_character` and `set_effort` change state the tray and state.json also
+care about, so the bus applies them directly — `switch_character` goes through
+the same path as the tray menu, which means the menu-bar face, the checkmark and
+the persisted character all move together. Everything else is forwarded to the
+overlay, which owns animation.
+
+### `kill_session` lives in the MCP binary, and that is the point
+
+A stdio MCP server is spawned *by* the session, so its parent process is the
+`claude` process. Killing `parent_id()` needs no PID hunting and cannot pick the
+wrong session when several are open. It is inert without `confirm: true`, and
+uses `/bin/kill` rather than taking a libc dependency for one signal.
+
+`set_effort` currently records the level and reports it through
+`get_companion_status`; actually re-configuring a live session's model or effort
+has no supported API, so the honest scope is that the pet knows the dial's
+position and Claude can read it.
+
+### Registration shells out to the CLI
+
+`claude mcp add pixelpal --scope user` rather than editing Claude Code's config
+file. Same reasoning as using hooks over log-parsing: the CLI owns that file's
+shape. A GUI app's PATH does not include the usual shell locations, so the
+`claude` binary is located by checking the known install paths directly.

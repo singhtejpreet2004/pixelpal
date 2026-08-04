@@ -43,6 +43,9 @@ const FIRST_BREAK_DELAY_MS = 14000;
 const CELEBRATE_MS = 2400;
 const PANIC_MS = 1200;
 
+/** Moods `set_mood` accepts (HANDOFF §3b). */
+const MCP_MOODS = ['idle', 'think', 'work', 'sleep', 'irr', 'scared', 'celebrate'];
+
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 export class CompanionMachine {
@@ -333,6 +336,62 @@ export class CompanionMachine {
   /** A tool call came back failed. */
   panic(text) {
     this.hold('freak', PANIC_MS, text ?? 'IT BROKE. IT BROKE.');
+  }
+
+  // ---------- MCP tool calls (M4) ----------
+
+  /**
+   * Applies one MCP tool call. `switch_character` is absent on purpose: it is
+   * handled Rust-side so the tray face, the menu checkmark and state.json move
+   * together, and it reaches us as an ordinary character event.
+   *
+   * @param {{tool: string, args: object}} call
+   */
+  applyMcpCall({ tool, args = {} }) {
+    switch (tool) {
+      case 'say':
+        if (typeof args.text === 'string') {
+          const ms = typeof args.seconds === 'number' ? args.seconds * 1000 : BUBBLE_MS;
+          this.lastAct = Date.now();
+          this.holdUntil = 0;
+          this.say(args.text, ms);
+        }
+        break;
+      case 'set_mood':
+        this.setMood(args.mood);
+        break;
+      case 'notify':
+        // Native notifications and the alert sound are M6; the bubble and the
+        // attention animation are all we can honestly do today.
+        this.attention(args.body ?? args.title);
+        break;
+      case 'celebrate':
+        this.celebrate();
+        break;
+      case 'set_effort':
+        if (typeof args.level === 'string') {
+          this.say(`⚡ EFFORT LEVEL → ${args.level.toUpperCase()}`);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** `set_mood`, including the `celebrate` pseudo-mood. */
+  setMood(mood) {
+    if (!MCP_MOODS.includes(mood)) return;
+    if (mood === 'celebrate') {
+      this.celebrate();
+      return;
+    }
+    this.holdUntil = 0;
+    this.lastAct = Date.now();
+    // Moods Claude sets are sticky: they should not be undone by the next idle
+    // timer the way a one-shot would be.
+    this.busy = mood !== 'idle';
+    this.busyMode = mood;
+    this.setMode(mood);
   }
 
   destroy() {

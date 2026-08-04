@@ -12,19 +12,25 @@
 //! the mode machine.
 
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::status::Status;
+use crate::tray;
 
 /// Shared with `pixelpal-emit`; keep the two in sync.
 pub const SOCKET_PATH: &str = "/tmp/pixelpal.sock";
 
 /// The event the WebView listens for.
 pub const EVENT_HOOK: &str = "pixelpal://hook";
+/// MCP tool calls the WebView has to animate.
+pub const EVENT_MCP: &str = "pixelpal://mcp";
 
 /// `/tmp` is world-writable, so the socket is not: without this, any local user
 /// could drive someone else's companion.
@@ -85,21 +91,90 @@ fn bind() -> std::io::Result<UnixListener> {
 
 fn read_events(stream: UnixStream, app: &AppHandle) {
     let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
+    // Queries are answered on the same connection, so keep a writing half.
+    let mut writer = stream.try_clone().ok();
+
     for line in BufReader::new(stream).lines() {
         let Ok(line) = line else { return };
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
-        match serde_json::from_str::<HookEvent>(line) {
-            Ok(event) => {
-                if let Err(err) = app.emit(EVENT_HOOK, event) {
-                    eprintln!("[pixelpal] could not forward bus event: {err}");
-                }
-            }
+
+        let value: Value = match serde_json::from_str(line) {
+            Ok(value) => value,
             // Garbage on the bus is the sender's bug, not a reason to die.
-            Err(err) => eprintln!("[pixelpal] ignoring malformed bus line ({err}): {line}"),
+            Err(err) => {
+                eprintln!("[pixelpal] ignoring malformed bus line ({err}): {line}");
+                continue;
+            }
+        };
+
+        // `{"query": "..."}` expects one JSON line back.
+        if let Some(query) = value.get("query").and_then(Value::as_str) {
+            if let Some(writer) = writer.as_mut() {
+                answer(writer, query, app);
+            }
+            continue;
         }
+
+        match value.get("event").and_then(Value::as_str) {
+            Some("mcp") => apply_mcp(&value, app),
+            Some(_) => match serde_json::from_value::<HookEvent>(value) {
+                Ok(event) => {
+                    if let Err(err) = app.emit(EVENT_HOOK, event) {
+                        eprintln!("[pixelpal] could not forward bus event: {err}");
+                    }
+                }
+                Err(err) => eprintln!("[pixelpal] ignoring malformed hook event: {err}"),
+            },
+            None => eprintln!("[pixelpal] bus line has no event or query: {line}"),
+        }
+    }
+}
+
+fn answer(writer: &mut UnixStream, query: &str, app: &AppHandle) {
+    let payload = match query {
+        "status" => json!(app.state::<Status>().take()),
+        other => json!({ "error": format!("unknown query: {other}") }),
+    };
+    let mut line = payload.to_string();
+    line.push('\n');
+    if let Err(err) = writer.write_all(line.as_bytes()) {
+        eprintln!("[pixelpal] could not answer a bus query: {err}");
+    }
+}
+
+/// Applies an MCP tool call.
+///
+/// Tools that change persisted state (character, effort) are handled here so
+/// the tray, state.json and the status report stay in agreement; the rest are
+/// forwarded to the overlay, which owns the animation.
+fn apply_mcp(value: &Value, app: &AppHandle) {
+    let tool = value["tool"].as_str().unwrap_or_default();
+    let args = &value["args"];
+
+    match tool {
+        // Goes through the same path as the tray so the menu-bar face, the
+        // checkmark and state.json all follow.
+        "switch_character" => {
+            if let Some(who) = args["who"].as_str() {
+                tray::select_character(app, who);
+            }
+        }
+        "set_effort" => {
+            if let Some(level) = args["level"].as_str() {
+                app.state::<Status>().set_effort(level.to_string());
+            }
+            forward_mcp(app, tool, args);
+        }
+        _ => forward_mcp(app, tool, args),
+    }
+}
+
+fn forward_mcp(app: &AppHandle, tool: &str, args: &Value) {
+    if let Err(err) = app.emit(EVENT_MCP, json!({ "tool": tool, "args": args })) {
+        eprintln!("[pixelpal] could not forward MCP call: {err}");
     }
 }
 
