@@ -1,0 +1,43 @@
+/* The window is transparent; nothing here may paint a background, or the pet
+   would sit on a visible grey box instead of on the user's desktop. */
+:root {
+  --sprite-size: 128px;
+  --sprite-bottom: 8px;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#companion {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sprite-bottom);
+  width: var(--sprite-size);
+  height: var(--sprite-size);
+  transform: translateX(-50%);
+  /* Authored at cell = 2 on a 128 px canvas and shown 1:1, so every pixel is a
+     whole pixel — the Design Guide's "integer multiples only" rule. */
+  image-rendering: pixelated;
+  cursor: grab;
+  touch-action: none;
+}
+
+#companion.dragging {
+  cursor: grabbing;
+}

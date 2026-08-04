@@ -1,0 +1,17 @@
+{
+  "name": "pixelpal",
+  "version": "0.1.0",
+  "description": "A pixel companion that lives on your macOS desktop and mirrors what Claude Code is doing.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icon": "node scripts/gen-icon.mjs && tauri icon src-tauri/icons/source-1024.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.4"
+  }
+}

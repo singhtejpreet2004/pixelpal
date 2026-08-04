@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for the overlay window. Deliberately minimal: all window mutation goes through PixelPal's own commands, so the WebView needs no direct window permissions.",
+  "windows": ["overlay"],
+  "permissions": ["core:default"]
+}

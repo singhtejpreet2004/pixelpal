@@ -1,0 +1,106 @@
+// The sprite runtime: owns the 150 ms master tick and paints one frame per tick
+// onto the overlay canvas. Everything visual goes through sprites.js — this file
+// only decides *which* frame to ask for.
+//
+// M1 drives idle/blink only; the mode machine from HANDOVER §3-4 lands in M2,
+// which is why `setMode` already exists and `paint()` dispatches on mode.
+
+import { drawFrame, drawIdle } from './sprites.js';
+
+/** Master tick. One sprite frame per tick (~6.7 fps, chunky on purpose). */
+export const TICK_MS = 150;
+
+/** Authored cell size; 64x64 grid x 2 = the 128 px canvas. */
+const CELL = 2;
+const CANVAS_SIZE = 128;
+
+/** Every loop is 6 frames. */
+const LOOP_FRAMES = 6;
+/** Idle is a static pose that blinks for one tick every 16th tick. */
+const BLINK_PERIOD = 16;
+/** `land` plays once over 7 ticks, then holds its last frame. */
+const LAND_TICKS = 7;
+
+export const CHARACTERS = ['suit', 'thot', 'nerd', 'cat', 'dog', 'desi'];
+const FALLBACK_CHARACTER = 'nerd';
+
+export class Companion {
+  /**
+   * @param {HTMLCanvasElement} canvas the 128x128 sprite canvas
+   * @param {string} character one of CHARACTERS
+   */
+  constructor(canvas, character) {
+    this.canvas = canvas;
+    // willReadFrequently: the hit-rect is recomputed from alpha every tick, and
+    // without this hint WebKit keeps the surface on the GPU and every read
+    // stalls on a readback.
+    this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+    this.who = CHARACTERS.includes(character) ? character : FALLBACK_CHARACTER;
+    this.mode = 'idle';
+    this.frame = 0;
+  }
+
+  setCharacter(who) {
+    if (!CHARACTERS.includes(who) || who === this.who) return;
+    this.who = who;
+    this.paint();
+  }
+
+  setMode(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.frame = 0;
+    this.paint();
+  }
+
+  /** Advances one master tick and repaints. */
+  tick() {
+    this.frame += 1;
+    this.paint();
+  }
+
+  paint() {
+    const { ctx, who, frame } = this;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    if (this.mode === 'idle') {
+      drawIdle(ctx, who, frame % BLINK_PERIOD === BLINK_PERIOD - 1, CELL);
+    } else if (this.mode === 'land') {
+      drawFrame(ctx, who, 'land', Math.min(LOOP_FRAMES - 1, frame), CELL);
+    } else {
+      drawFrame(ctx, who, this.mode, frame % LOOP_FRAMES, CELL);
+    }
+  }
+
+  /** True once a one-shot animation (currently only `land`) has finished. */
+  get animationDone() {
+    return this.mode === 'land' && this.frame >= LAND_TICKS;
+  }
+
+  /**
+   * The opaque bounding box of the current frame, in canvas pixels.
+   * Used to decide where the overlay window accepts clicks — the sprite's own
+   * silhouette, not the window rectangle.
+   *
+   * @returns {{x: number, y: number, width: number, height: number}}
+   */
+  opaqueBounds() {
+    const { data } = this.ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    let minX = CANVAS_SIZE;
+    let minY = CANVAS_SIZE;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < CANVAS_SIZE; y += 1) {
+      for (let x = 0; x < CANVAS_SIZE; x += 1) {
+        if (data[(y * CANVAS_SIZE + x) * 4 + 3] === 0) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+
+    if (maxX < 0) return { x: 0, y: 0, width: 0, height: 0 };
+    return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+  }
+}
