@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #211A11; }
+  a { color: #F2C464; text-decoration: none; }
+  a:hover { color: #F5F1EA; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #211A11; font-family: 'IBM Plex Mono', monospace; color: #EFE6D8; display: flex; justify-content: center; padding: 56px 32px; box-sizing: border-box;">
+  <div style="width: 920px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px;">
+      <div>
+        <div style="font-size: 11px; letter-spacing: 3px; color: #F2C464; margin-bottom: 8px;">SPRITE REFERENCE SHEET</div>
+        <div style="font-size: 26px; font-weight: 700; letter-spacing: 1px;">SUIT GUY</div>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #F2B29B; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">F2B29B</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #2A2117; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">2A2117</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #4A4550; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">4A4550</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #8B8B92; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">8B8B92</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #F5F1EA; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">F5F1EA</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #6B4A35; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">6B4A35</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #2C3E63; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">2C3E63</div></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 5px;"><div style="width: 22px; height: 22px; background: #F2C464; outline: 1px solid rgba(239,230,216,0.25);"></div><div style="font-size: 8.5px; color: rgba(239,230,216,0.45);">F2C464</div></div>
+      </div>
+    </div>
+    <div style="font-size: 10.5px; color: rgba(239,230,216,0.5); margin-bottom: 8px;">6-frame strips · 128 × 128 per frame · 64 × 64 HD pixel grid · transparent background · checker = transparency</div>
+    <div style="display: flex; gap: 16px; font-size: 10px; margin-bottom: 24px;"><a href="Claude Chat Prototype.dc.html">chat prototype →</a></div>
+    <sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+      <div data-screen-label="{{ row.label }}" style="display: flex; gap: 18px; padding: 20px 0; border-top: 1px solid rgba(239,230,216,0.14);">
+        <div style="width: 148px; flex: none; display: flex; flex-direction: column; gap: 7px; padding-top: 4px;">
+          <div style="font-size: 10px; letter-spacing: 2px; color: #F2C464;">ROW {{ row.n }}</div>
+          <div style="font-size: 15px; font-weight: 700; letter-spacing: 1px;">{{ row.label }}</div>
+          <div style="font-size: 10px; line-height: 1.6; color: rgba(239,230,216,0.55);">{{ row.trigger }}</div>
+          <div style="font-size: 9.5px; line-height: 1.5; color: rgba(239,230,216,0.38);">{{ row.loop }}</div>
+        </div>
+        <sc-if value="{{ row.hero }}" hint-placeholder-val="{{ false }}">
+          <div style="width: 512px; height: 128px; flex: none; background: repeating-conic-gradient(#DED6C9 0% 25%, #D3CABB 0% 50%) 0 0 / 16px 16px;">
+            <canvas width="512" height="128" data-key="hero" ref="{{ cRef }}" style="display: block; width: 512px; height: 128px;"></canvas>
+          </div>
+        </sc-if>
+        <sc-if value="{{ row.anim }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; gap: 2px; flex: none;">
+            <sc-for list="{{ row.frames }}" as="fr" hint-placeholder-count="6">
+              <div style="position: relative; width: 96px; height: 96px; flex: none; background: repeating-conic-gradient(#DED6C9 0% 25%, #D3CABB 0% 50%) 0 0 / 12px 12px;">
+                <canvas width="128" height="128" data-key="{{ fr.key }}" ref="{{ cRef }}" style="display: block; width: 96px; height: 96px; image-rendering: pixelated;"></canvas>
+                <div style="position: absolute; left: 5px; bottom: 3px; font-size: 9px; color: rgba(42,33,23,0.55);">{{ fr.label }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex: none; position: relative; width: 128px; height: 128px; background: #EFE6D8; outline: 1px solid rgba(242,196,100,0.5);">
+            <canvas width="128" height="128" data-key="{{ row.prevKey }}" ref="{{ cRef }}" style="display: block; width: 128px; height: 128px;"></canvas>
+            <div style="position: absolute; left: 5px; bottom: 3px; font-size: 9px; letter-spacing: 1px; color: rgba(42,33,23,0.6);">LOOP</div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-for>
+    <div style="border-top: 1px solid rgba(239,230,216,0.14); padding-top: 14px; font-size: 9.5px; line-height: 1.7; color: rgba(239,230,216,0.4);">Same character in every frame — only pose changes. Skin #F2B29B, suit #4A4550, hair #2A2117. LOOP column previews playback.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:940,&quot;height&quot;:1560},&quot;animate&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Loop previews&quot;},&quot;fps&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:6,&quot;min&quot;:2,&quot;max&quot;:12,&quot;step&quot;:1,&quot;unit&quot;:&quot;fps&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Loop previews&quot;},&quot;showGrid&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Sheet&quot;}}">
+class Component extends DCLogic {
+  canvases = {}; t = 0;
+  cRef = (el) => {
+    if (!el) return;
+    let tries = 0;
+    const attempt = () => {
+      const k = el.dataset.key;
+      if (k && !k.includes('{')) { this.canvases[k] = el; this.draw(k); }
+      else if (tries++ < 60) requestAnimationFrame(attempt);
+    };
+    attempt();
+  };
+  scan() {
+    document.querySelectorAll('canvas[data-key]').forEach(el => {
+      const k = el.dataset.key;
+      if (k && !k.includes('{')) { this.canvases[k] = el; this.draw(k); }
+    });
+  }
+  componentDidMount() {
+    import('./sprites.js').then(m => { this.S = m; this.scan(); setTimeout(() => this.scan(), 600); this.startLoop(); });
+  }
+  componentDidUpdate() { if (this.S) { this.scan(); this.startLoop(); } }
+  componentWillUnmount() { clearInterval(this.iv); }
+  startLoop() {
+    clearInterval(this.iv);
+    if (this.props.animate ?? true) {
+      const fps = this.props.fps ?? 6;
+      this.iv = setInterval(() => { this.t++; ['sleep','irr','think','work','scared','freak','land'].forEach(id => this.draw('prev-' + id)); }, 1000 / fps);
+    }
+  }
+  grid(ctx, w, h, cell) {
+    ctx.fillStyle = 'rgba(42,33,23,0.12)';
+    for (let x = cell; x < w; x += cell) ctx.fillRect(x, 0, 1, h);
+    for (let y = cell; y < h; y += cell) ctx.fillRect(0, y, w, 1);
+  }
+  draw(k) {
+    if (!this.S) return;
+    const el = this.canvases[k]; if (!el) return;
+    const ctx = el.getContext('2d');
+    ctx.clearRect(0, 0, el.width, el.height);
+    if (k === 'hero') { this.S.drawHero(ctx, 'suit'); if (this.props.showGrid ?? false) this.grid(ctx, 512, 128, 2); return; }
+    let id, i;
+    if (k.startsWith('prev-')) { id = k.slice(5); i = this.t % 6; }
+    else { const p = k.split('-'); id = p[0]; i = +p[1]; }
+    this.S.drawFrame(ctx, 'suit', id, i, 2);
+    if (this.props.showGrid ?? false) this.grid(ctx, 128, 128, 2);
+  }
+  renderVals() {
+    const mkFrames = id => [0,1,2,3,4,5].map(n => ({ key: id + '-' + n, label: 'F' + (n + 1) }));
+    return {
+      cRef: this.cRef,
+      rows: [
+        { id: 'hero', n: '00', label: 'HERO', trigger: 'title / cover image', loop: 'static — single wide panel', hero: true, anim: false, frames: [], prevKey: '' },
+        { id: 'sleep', n: '01', label: 'SLEEP', trigger: 'no interaction for a while', loop: 'loops seamlessly 1 → 6 → 1', hero: false, anim: true, frames: mkFrames('sleep'), prevKey: 'prev-sleep' },
+        { id: 'irr', n: '02', label: 'IRRITATED', trigger: 'rapid repeated clicks / pokes', loop: 'loops while poked, decays to idle', hero: false, anim: true, frames: mkFrames('irr'), prevKey: 'prev-irr' },
+        { id: 'think', n: '03', label: 'THINKING', trigger: 'composing a normal reply', loop: 'thought dots rise → bulb flicks on', hero: false, anim: true, frames: mkFrames('think'), prevKey: 'prev-think' },
+        { id: 'work', n: '04', label: 'WORKING', trigger: 'curse words / rush words / fast typing', loop: 'loops while active', hero: false, anim: true, frames: mkFrames('work'), prevKey: 'prev-work' },
+        { id: 'scared', n: '05', label: 'SCARED', trigger: 'a weapon has been armed', loop: 'trembles while the threat persists', hero: false, anim: true, frames: mkFrames('scared'), prevKey: 'prev-scared' },
+        { id: 'freak', n: '06', label: 'FREAK-OUT', trigger: 'struck with the armed weapon', loop: 'panic-typing until the reply lands', hero: false, anim: true, frames: mkFrames('freak'), prevKey: 'prev-freak' },
+        { id: 'land', n: '07', label: 'LANDING', trigger: 'app open / new chat / character switch', loop: 'plays once → hands off to idle', hero: false, anim: true, frames: mkFrames('land'), prevKey: 'prev-land' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

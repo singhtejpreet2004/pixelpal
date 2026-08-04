@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&amp;family=Lora:ital@0;1&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #211A11; }
+  a { color: #F2C464; text-decoration: none; }
+  a:hover { color: #F5F1EA; }
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #211A11; font-family: 'IBM Plex Mono', monospace; color: #EFE6D8; display: flex; justify-content: center; padding: 56px 32px; box-sizing: border-box;">
+  <div style="width: 980px; max-width: 100%;" data-screen-label="Design guide">
+    <div style="font-size: 11px; letter-spacing: 3px; color: #F2C464; margin-bottom: 8px;">PIXEL PAL · DESIGN HANDOFF</div>
+    <div style="font-size: 28px; font-weight: 700; letter-spacing: 1px; margin-bottom: 6px;">DESIGN GUIDE</div>
+    <div style="font-size: 11px; color: rgba(239,230,216,0.55); line-height: 1.7; margin-bottom: 10px;">Single source of truth for color, type, components, motion, and exported art. Companion docs: HANDOVER.md (behavior spec) · HANDOFF-CLAUDE-CODE.md (build brief). All PNG art lives in <span style="color: #F2C464;">design-assets/</span> — nothing else is needed to build the app.</div>
+    <div style="display: flex; gap: 16px; font-size: 10px; margin-bottom: 30px;"><a href="Claude Chat Prototype.dc.html">chat demo</a><a href="Onboarding Prototype.dc.html">onboarding prototype</a><a href="Suit Guy Reference Sheet.dc.html">animation reference sheet</a></div>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">01 · COLOR BOOK</div>
+    <sc-for list="{{ colorSections }}" as="sec" hint-placeholder-count="6">
+      <div style="margin-bottom: 16px;">
+        <div style="font-size: 11px; letter-spacing: 1px; color: rgba(239,230,216,0.6); margin-bottom: 8px;">{{ sec.name }}</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <sc-for list="{{ sec.colors }}" as="c" hint-placeholder-count="8">
+            <div style="width: 108px; background: #2A2117; border: 1px solid rgba(239,230,216,0.14);">
+              <div style="height: 44px; background: {{ c.hex }};"></div>
+              <div style="padding: 6px 7px;">
+                <div style="font-size: 9.5px; color: #F2C464;">{{ c.hex }}</div>
+                <div style="font-size: 8.5px; color: rgba(239,230,216,0.55); line-height: 1.4;">{{ c.use }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">02 · FONT BOOK</div>
+    <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px;">
+      <div style="background: #2A2117; border: 1px solid rgba(239,230,216,0.14); padding: 14px 16px; display: flex; gap: 20px; align-items: baseline;">
+        <div style="font-family: 'Press Start 2P', monospace; font-size: 14px; color: #EFE6D8; flex: none;">PRESS START 2P</div>
+        <div style="font-size: 10px; color: rgba(239,230,216,0.55); line-height: 1.7;">Google Fonts, 400 only. ALL pixel/console UI: panel titles 11px · buttons 9–10px · labels 8px · micro-tags 7px. Letter-spacing normal. Never for body copy. Never below 6.5px.</div>
+      </div>
+      <div style="background: #2A2117; border: 1px solid rgba(239,230,216,0.14); padding: 14px 16px; display: flex; gap: 20px; align-items: baseline;">
+        <div style="font-family: 'Lora', serif; font-size: 20px; color: #EFE6D8; flex: none;">Lora</div>
+        <div style="font-size: 10px; color: rgba(239,230,216,0.55); line-height: 1.7;">Google Fonts, 400 + italic. Greeting/display only ("Evening. What are we building?") at 28px, color #3D3929. One use per screen, maximum.</div>
+      </div>
+      <div style="background: #2A2117; border: 1px solid rgba(239,230,216,0.14); padding: 14px 16px; display: flex; gap: 20px; align-items: baseline;">
+        <div style="font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 16px; color: #EFE6D8; flex: none;">System Sans</div>
+        <div style="font-size: 10px; color: rgba(239,230,216,0.55); line-height: 1.7;">-apple-system / SF Pro. All app chrome and body: messages 14.5px lh 1.55–1.65 · sidebar 13px · chips 12.5px · captions 11px. Weights 400/600 only.</div>
+      </div>
+      <div style="background: #2A2117; border: 1px solid rgba(239,230,216,0.14); padding: 14px 16px; display: flex; gap: 20px; align-items: baseline;">
+        <div style="font-family: monospace; font-size: 14px; color: #9CE8A0; flex: none;">monospace</div>
+        <div style="font-size: 10px; color: rgba(239,230,216,0.55); line-height: 1.7;">Code snippets in onboarding/paperwork cards: 11px #9CE8A0 on #2A2117, padding 8×10.</div>
+      </div>
+    </div>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">03 · COMPONENT SPECS (live samples)</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; background: #EFE6D8; padding: 18px; margin-bottom: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+        <button style="font-family: 'Press Start 2P', monospace; font-size: 10px; padding: 10px 16px; background: #E8734A; color: #FFF; border: 3px solid #2A2117; box-shadow: 3px 3px 0 #2A2117; cursor: pointer;">PRIMARY ▸</button>
+        <div style="font-size: 8.5px; color: #57503E;">pixel button · border 3px #2A2117 · shadow 3px 3px 0</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+        <button style="font-family: 'Press Start 2P', monospace; font-size: 9px; padding: 9px 12px; background: none; color: #8A8371; border: 3px solid #8A8371; cursor: pointer;">SKIP</button>
+        <div style="font-size: 8.5px; color: #57503E;">secondary · no shadow</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+        <div style="width: 220px; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(42,33,23,0.55);">
+          <div style="background: #2A2117; color: #F2C464; padding: 8px 12px; font-family: 'Press Start 2P', monospace; font-size: 9px; display: flex; justify-content: space-between;">CONSOLE PANEL<span>[X]</span></div>
+          <div style="padding: 10px 12px; font-size: 10.5px; color: #57503E;">card bg #F7F1E5 · selected border #E8734A</div>
+        </div>
+        <div style="font-size: 8.5px; color: #57503E;">console popup · border 4px · shadow 8px 8px 0 @55%</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+        <div style="background: #3D3929; color: #F5F1EA; font-size: 11px; padding: 4px 9px; border-radius: 9px; white-space: nowrap;">ow ow ow</div>
+        <div style="font-size: 8.5px; color: #57503E;">speech bubble · auto-clears ≈2.2–2.6s</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+        <div style="width: 30px; height: 30px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); display: flex; align-items: center; justify-content: center;"><img src="design-assets/icons/icons-swap-weapon-info-384x128.png" style="width: 66px; height: 22px; object-fit: cover; object-position: 0 0; image-rendering: pixelated; width: 22px;" alt="swap icon"></div>
+        <div style="font-size: 8.5px; color: #57503E;">hover icon button 30×30 · border 2px · shadow 2px 2px 0</div>
+      </div>
+    </div>
+    <div style="font-size: 9.5px; color: rgba(239,230,216,0.5); line-height: 1.8; margin-bottom: 8px;">App shell (demo only): window radius 14px · titlebar 42px #F5F3EC · sidebar 212px #F2F0E7 · hairlines 1px #E8E4D8 · input card radius 16px #FFFFFF border #DED9CB · user message card radius 14/14/4/14 #EFECE1 · assistant avatar 22px square radius 6 #E8734A "✳" · companion backdrop blur 1.5px radius 14. macOS mock dialog: 300px, radius 12, Allow #0A84FF. Toast: 280px radius 12, slide-in 350ms.</div>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">04 · SPRITE GRID &amp; RENDER RULES</div>
+    <div style="font-size: 10px; color: rgba(239,230,216,0.6); line-height: 1.9; margin-bottom: 14px;">Grid 64×64 cells · authored at cell = 2px → 128×128 canvas frames · feet baseline rows 54–57 (all characters share it) · transparent background · display with image-rendering: pixelated at INTEGER multiples only (112/120px in-app) · animations are 6 frames at one frame per 150 ms tick (~6.7 fps, deliberate) · land plays once (7 ticks), everything else loops · idle = static + blink every 16th tick.</div>
+    <sc-for list="{{ strips }}" as="st" hint-placeholder-count="6">
+      <div style="margin-bottom: 12px;">
+        <div style="font-size: 9.5px; color: rgba(239,230,216,0.55); margin-bottom: 5px;">{{ st.label }}</div>
+        <img src="{{ st.src }}" style="display: block; max-width: 100%; image-rendering: pixelated; background: repeating-conic-gradient(#DED6C9 0% 25%, #D3CABB 0% 50%) 0 0 / 16px 16px;" alt="{{ st.label }}">
+      </div>
+    </sc-for>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">05 · MOTION &amp; TIMING</div>
+    <div style="display: grid; grid-template-columns: 220px 1fr; gap: 0; border: 1px solid rgba(239,230,216,0.14); margin-bottom: 10px;">
+      <sc-for list="{{ motion }}" as="m" hint-placeholder-count="12">
+        <div style="padding: 7px 12px; font-size: 10px; color: #F2C464; border-bottom: 1px solid rgba(239,230,216,0.1);">{{ m.k }}</div>
+        <div style="padding: 7px 12px; font-size: 10px; color: rgba(239,230,216,0.65); border-bottom: 1px solid rgba(239,230,216,0.1);">{{ m.v }}</div>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #F2C464; border-top: 1px solid rgba(239,230,216,0.16); padding: 18px 0 12px;">06 · ASSET INDEX</div>
+    <div style="font-size: 10px; line-height: 2; color: rgba(239,230,216,0.6); font-family: monospace; margin-bottom: 40px;">design-assets/<br>├─ sprites/{suit, thot, nerd, cat, dog, desi}/ — 10 animation strips (768×128, 6 frames each: land · think · work · irr · scared · freak · sleep · held · break · hop) + idle-open-blink (256×128) + hero (512×128)<br>├─ weapons/ — weapons-all-640x128.png (whip · bat · slipper · gun · nerf) · whiplash-strip-768x128.png (crack physics, 75ms/frame)<br>└─ icons/ — icons-swap-weapon-info-384x128.png (hover buttons, 16×16 grid @ cell 8)<br><br>sprites.js — the generative source of ALL of the above (canvas 2D, zero deps). PNGs are for convenience/reference; the app should render from sprites.js so palettes stay tweakable.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1020,&quot;height&quot;:1400}}">
+class Component extends DCLogic {
+  renderVals() {
+    const C = (hex, use) => ({ hex, use });
+    return {
+      colorSections: [
+        { name: 'INK & SHARED PROPS', colors: [C('#2A2117','ink / outlines / consoles'), C('#EFE6D8','paper / console bg / smoke'), C('#F5F1EA','whites / eyes / shirts'), C('#CFC4AE','book page lines'), C('#6B4A35','book cover / handles'), C('#F2C464','Zs / sparks / bulb / selection'), C('#C9A254','bulb (off)'), C('#2C3E63','parachute navy'), C('#9CCBE8','sweat drops'), C('#EFA184','blush')] },
+        { name: 'SUIT GUY', colors: [C('#4A4550','suit'), C('#36323B','suit shadow'), C('#57525E','suit highlight'), C('#8B8B92','slacks'), C('#6F6F77','slacks shadow'), C('#4A3A28','pompadour gloss'), C('#F2B29B','skin'), C('#DE9E85','skin shadow'), C('#E8734A','tie / BRAND ACCENT')] },
+        { name: 'THOT CHICK', colors: [C('#E8638C','hair pink'), C('#F5A8C0','hair highlight / blush'), C('#D14E77','hair shadow / compact'), C('#DDD5C5','dress shadow / soles')] },
+        { name: 'NERD', colors: [C('#22304A','hair navy'), C('#E8EDF2','hair patch'), C('#7A808C','blazer'), C('#5E636E','blazer shadow'), C('#E07030','tie orange'), C('#6FA8DC','sneakers / slipper'), C('#DDE8F0','lens')] },
+        { name: 'CAT', colors: [C('#8A7358','fur brown'), C('#E8DCC8','fur cream'), C('#5E4C38','patches / stripes'), C('#E8A0B8','inner ear'), C('#E87080','nose'), C('#5A2E30','open mouth'), C('#C96A78','tongue')] },
+        { name: 'DOG (dachshund)', colors: [C('#A85C30','coat russet'), C('#7A3E1E','ears / brows / dark coat'), C('#D9924E','chest / paws'), C('#D9A08A','inner ear'), C('#E88090','tongue')] },
+        { name: 'DESI GIRL', colors: [C('#D93A3A','kurta red'), C('#B02E2E','kurta shadow'), C('#F2B5B5','kurta pattern'), C('#3A2418','hair'), C('#5E3E28','hair shine'), C('#E8A878','skin'), C('#D08858','skin shadow'), C('#C42B2B','bindi'), C('#C43030','flats'), C('#F2C464','gold jewellery')] },
+        { name: 'APP SHELL (demo chrome — Claude-style)', colors: [C('#FAF9F5','window surface'), C('#F2F0E7','sidebar'), C('#F5F3EC','titlebar'), C('#E8E4D8','hairlines'), C('#FFFFFF','input card'), C('#DED9CB','input border'), C('#EFECE1','user msg card'), C('#3D3929','text / bubbles'), C('#8A8371','muted text'), C('#B8552F','accent text / links'), C('#D9633B','accent hover'), C('#1C1712','desktop bg'), C('#0A84FF','macOS Allow blue')] }
+      ],
+      strips: [
+        { label: 'HEROES — suit / thot / nerd / cat (512×128 each)', src: 'design-assets/sprites/suit/hero-512x128.png' },
+        { label: 'thot chick — hero', src: 'design-assets/sprites/thot/hero-512x128.png' },
+        { label: 'nerd — hero', src: 'design-assets/sprites/nerd/hero-512x128.png' },
+        { label: 'cat — hero', src: 'design-assets/sprites/cat/hero-512x128.png' },
+        { label: 'EXAMPLE STRIP — suit guy · freak (768×128, frames F1–F6)', src: 'design-assets/sprites/suit/freak-strip-768x128.png' },
+        { label: 'EXAMPLE STRIP — cat · break / grooming', src: 'design-assets/sprites/cat/break-strip-768x128.png' },
+        { label: 'EXAMPLE STRIP — suit guy · hop (keystroke bounce on a mechanical keycap)', src: 'design-assets/sprites/suit/hop-strip-768x128.png' },
+        { label: 'WEAPONS — whip / bat / slipper / gun / nerf (HD, 32×32 grid)', src: 'design-assets/weapons/weapons-all-640x128.png' },
+        { label: 'WHIP CRACK PHYSICS — 6 frames @ 75ms', src: 'design-assets/weapons/whiplash-strip-768x128.png' },
+        { label: 'HOVER ICONS — swap / weapon / info', src: 'design-assets/icons/icons-swap-weapon-info-384x128.png' }
+      ],
+      motion: [
+        { k: 'master tick', v: '150 ms — one sprite frame per tick, all loops 6 frames (~6.7 fps, chunky on purpose)' },
+        { k: 'land', v: 'plays once, 7 ticks, then hello bubble' },
+        { k: 'idle blink', v: 'every 16th tick, 1 tick long' },
+        { k: 'irritation decay', v: '1.8 s after last poke → "…forgiven"' },
+        { k: 'weapon disarm', v: '5 s after arm/strike (timer resets on strike) → "phew… it\u2019s gone."' },
+        { k: 'strike overlay', v: '520 ms · whip = 6 lash frames @ 75 ms · bat/slipper = CSS arc swing 450 ms ease-out' },
+        { k: 'reply stream', v: 'typingSpeed (default 100 ms/word) ÷ multiplier — rush 2.5× · whip 3× · bat 2× · slipper 4×' },
+        { k: 'think delay', v: '2.4 s normal · 0.8 s rushed · per-weapon panic delay 150–800 ms' },
+        { k: 'idle breaks', v: '4.8 s long, randomly every 14–34 s idle (cigarette / makeup / grooming)' },
+        { k: 'idle quips', v: 'random every 9–25 s idle, bubble 2.6 s' },
+        { k: 'keycap hop', v: 'every keystroke while idle → hop loop on the mechanical keycap; mid-air keys retrigger the bounce; idle again 900 ms after last key' },
+        { k: 'sleep', v: 'after sleepDelay (default 25 s) idle · any input wakes' },
+        { k: 'bubbles / toast', v: 'bubble 2.2–2.6 s · toast slide-in 350 ms, dwell 2.6 s' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

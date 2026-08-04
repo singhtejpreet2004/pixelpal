@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital@0;1&amp;family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #1C1712; }
+  a { color: #B8552F; text-decoration: none; }
+  a:hover { color: #E8734A; }
+  textarea::placeholder { color: #A8A08C; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #DDD8CA; border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  @keyframes omSwing { 0% { transform: rotate(25deg); } 60% { transform: rotate(-80deg); } 100% { transform: rotate(-65deg); } }
+  @keyframes omSwingL { 0% { transform: rotate(-25deg); } 60% { transform: rotate(80deg); } 100% { transform: rotate(65deg); } }
+</style>
+</helmet>
+<div onClick="{{ wake }}" style="min-height: 100vh; background: linear-gradient(160deg, #2E2822 0%, #1C1712 70%); font-family: -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 26px; box-sizing: border-box;">
+  <div data-screen-label="Chat window" style="position: relative; width: min(1080px, 96vw); height: min(730px, calc(100vh - 90px)); background: #FAF9F5; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 30px 80px rgba(0,0,0,0.55);">
+    <div style="flex: none; height: 42px; display: flex; align-items: center; padding: 0 14px; background: #F5F3EC; border-bottom: 1px solid #E8E4D8; position: relative;">
+      <div style="display: flex; gap: 8px;">
+        <div style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57;"></div>
+        <div style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E;"></div>
+        <div style="width: 12px; height: 12px; border-radius: 50%; background: #28C840;"></div>
+      </div>
+      <div style="position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; color: #6E6853; pointer-events: none;">Claude</div>
+      <div style="margin-left: auto; z-index: 1;"><a href="Suit Guy Reference Sheet.dc.html" style="font-size: 11px;">sprite sheet</a></div>
+    </div>
+    <div style="flex: 1; display: flex; min-height: 0;">
+      <div style="flex: none; width: 212px; background: #F2F0E7; border-right: 1px solid #E8E4D8; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box; gap: 4px;">
+        <button onClick="{{ newChat }}" style="display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: none; background: none; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 600; color: #B8552F; text-align: left;" style-hover="background: #EAE7DA;"><span style="width: 20px; height: 20px; border-radius: 50%; background: #E8734A; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 14px;">+</span>New chat</button>
+        <div style="font-size: 10.5px; letter-spacing: 1px; color: #A29A85; padding: 12px 10px 4px;">CHATS</div>
+        <div style="display: flex; flex-direction: column; gap: 2px;">
+          <sc-for list="{{ recents }}" as="r" hint-placeholder-count="4">
+            <div style="padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #57503E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;" style-hover="background: #EAE7DA;">{{ r.t }}</div>
+          </sc-for>
+        </div>
+        <div style="flex: 1;"></div>
+        <div style="display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px;" style-hover="background: #EAE7DA;">
+          <div style="width: 26px; height: 26px; border-radius: 50%; background: #3D3929; color: #F5F1EA; display: flex; align-items: center; justify-content: center; font-size: 12px;">U</div>
+          <div>
+            <div style="font-size: 12.5px; color: #3D3929;">You</div>
+            <div style="font-size: 10.5px; color: #A29A85;">Free plan</div>
+          </div>
+        </div>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; min-width: 0;">
+        <div ref="{{ msgsRef }}" style="flex: 1; overflow-y: auto; padding: 26px 24px 56px;">
+          <div style="max-width: 660px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-left: {{ msgPadL }}; padding-right: {{ msgPadR }}; box-sizing: border-box;">
+            <sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}">
+              <div style="text-align: center; margin-top: 90px;">
+                <div style="font-size: 34px; color: #E8734A;">✳</div>
+                <div style="font-family: 'Lora', serif; font-size: 28px; color: #3D3929; margin-top: 12px;">{{ greeting }}</div>
+                <div style="font-size: 13px; color: #97907C; margin-top: 10px;">Your companion is standing by on the input box. Hover it for options.</div>
+              </div>
+            </sc-if>
+            <sc-for list="{{ messages }}" as="m" hint-placeholder-count="0">
+              <sc-if value="{{ m.isUser }}" hint-placeholder-val="{{ false }}">
+                <div style="align-self: flex-end; max-width: 78%; background: #EFECE1; border-radius: 14px 14px 4px 14px; padding: 10px 14px; font-size: 14.5px; line-height: 1.55; color: #3D3929; white-space: pre-wrap;">{{ m.text }}</div>
+              </sc-if>
+              <sc-if value="{{ m.isSys }}" hint-placeholder-val="{{ false }}">
+                <div style="align-self: center; font-family: 'Press Start 2P', monospace; font-size: 9px; color: #B8552F; background: #F7EDE4; border: 2px dashed #B8552F; padding: 7px 12px;">{{ m.text }}</div>
+              </sc-if>
+              <sc-if value="{{ m.isBot }}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; gap: 10px; align-items: flex-start;">
+                  <div style="flex: none; width: 22px; height: 22px; border-radius: 6px; background: #E8734A; color: #FAF9F5; display: flex; align-items: center; justify-content: center; font-size: 13px;">✳</div>
+                  <div style="font-size: 14.5px; line-height: 1.65; color: #3D3929; white-space: pre-wrap; padding-top: 1px;">{{ m.text }}{{ m.cursor }}</div>
+                </div>
+              </sc-if>
+            </sc-for>
+          </div>
+        </div>
+        <div style="flex: none; padding: 0 24px 8px;">
+          <div style="max-width: 700px; margin: 0 auto; position: relative;">
+            <sc-if value="{{ sideRight }}" hint-placeholder-val="{{ true }}">
+              <div onMouseEnter="{{ hoverOn }}" onMouseLeave="{{ hoverOff }}" onMouseDown="{{ dragStart }}" style="position: absolute; left: {{ avLeft }}; top: -100px; width: 112px; height: 112px; z-index: 6; backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); border-radius: 14px; cursor: {{ avCursor }};">
+                <canvas onClick="{{ poke }}" width="128" height="128" ref="{{ cRef }}" style="display: block; width: 112px; height: 112px; image-rendering: pixelated; cursor: {{ avCursor }};"></canvas>
+                <sc-if value="{{ hasBubble }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: #3D3929; color: #F5F1EA; font-size: 11px; padding: 4px 9px; border-radius: 9px; white-space: nowrap; z-index: 2;">{{ bubble }}</div>
+                </sc-if>
+                <sc-if value="{{ showBtns }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -46px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px;">
+                    <button onClick="{{ openChars }}" title="Change character" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="swap" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                    <button onClick="{{ openWeapons }}" title="Select weapon" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="weapon" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                    <button onClick="{{ openInfo }}" title="System info" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="info" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ isArmed }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; bottom: 2px; left: -34px; width: 28px; height: 28px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); display: flex; align-items: center; justify-content: center;" title="Armed — click the companion to strike"><canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></div>
+                </sc-if>
+                <sc-if value="{{ strikeWhip }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -40px; left: -52px; pointer-events: none;">
+                    <canvas width="128" height="128" ref="{{ lashRef }}" style="width: 112px; height: 112px; image-rendering: pixelated;"></canvas>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ strikeSwing }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -22px; left: -26px; pointer-events: none;">
+                    <canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 72px; height: 72px; image-rendering: pixelated; transform-origin: 20% 85%; animation: omSwing 0.45s ease-out forwards;"></canvas>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ strikeShot }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: 10px; left: -60px; pointer-events: none; display: flex; align-items: center; gap: 2px;">
+                    <canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 56px; height: 56px; image-rendering: pixelated;"></canvas>
+                    <span style="font-size: 22px; color: #F2C464; text-shadow: 0 0 6px #E8734A;">✦</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ striking }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: 46px; left: -34px; pointer-events: none; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #B8552F;">{{ strikeWord }}</div>
+                </sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ sideLeft }}" hint-placeholder-val="{{ false }}">
+              <div onMouseEnter="{{ hoverOn }}" onMouseLeave="{{ hoverOff }}" style="position: absolute; left: 14px; top: -100px; width: 112px; height: 112px; z-index: 6; backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); border-radius: 14px;">
+                <canvas onClick="{{ poke }}" width="128" height="128" ref="{{ cRef }}" style="display: block; width: 112px; height: 112px; image-rendering: pixelated; cursor: {{ avCursor }};"></canvas>
+                <sc-if value="{{ hasBubble }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -14px; left: 96px; background: #3D3929; color: #F5F1EA; font-size: 11px; padding: 4px 9px; border-radius: 9px 9px 9px 2px; white-space: nowrap;">{{ bubble }}</div>
+                </sc-if>
+                <sc-if value="{{ showBtns }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -46px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px;">
+                    <button onClick="{{ openChars }}" title="Change character" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="swap" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                    <button onClick="{{ openWeapons }}" title="Select weapon" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="weapon" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                    <button onClick="{{ openInfo }}" title="System info" style="width: 30px; height: 30px; padding: 1px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); cursor: pointer; display: flex; align-items: center; justify-content: center;"><canvas width="32" height="32" data-ico="info" ref="{{ icoRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ isArmed }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; bottom: 2px; right: -34px; width: 28px; height: 28px; background: #EFE6D8; border: 2px solid #2A2117; box-shadow: 2px 2px 0 rgba(42,33,23,0.45); display: flex; align-items: center; justify-content: center;" title="Armed — click the companion to strike"><canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 22px; height: 22px; image-rendering: pixelated;"></canvas></div>
+                </sc-if>
+                <sc-if value="{{ strikeWhip }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -40px; right: -52px; pointer-events: none; transform: scaleX(-1);">
+                    <canvas width="128" height="128" ref="{{ lashRef }}" style="width: 112px; height: 112px; image-rendering: pixelated;"></canvas>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ strikeSwing }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: -22px; right: -26px; pointer-events: none;">
+                    <canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 72px; height: 72px; image-rendering: pixelated; transform-origin: 80% 85%; animation: omSwingL 0.45s ease-out forwards;"></canvas>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ strikeShot }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: 10px; right: -60px; pointer-events: none; display: flex; align-items: center; gap: 2px; transform: scaleX(-1);">
+                    <canvas width="64" height="64" data-w="{{ armed }}" ref="{{ wpRef }}" style="width: 56px; height: 56px; image-rendering: pixelated;"></canvas>
+                    <span style="font-size: 22px; color: #F2C464; text-shadow: 0 0 6px #E8734A;">✦</span>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ striking }}" hint-placeholder-val="{{ false }}">
+                  <div style="position: absolute; top: 46px; right: -34px; pointer-events: none; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #B8552F;">{{ strikeWord }}</div>
+                </sc-if>
+              </div>
+            </sc-if>
+            <div style="background: #FFFFFF; border: 1px solid #DED9CB; border-radius: 16px; box-shadow: 0 4px 14px rgba(61,57,41,0.06); padding: 12px 14px 10px; position: relative; z-index: 2;">
+              <textarea ref="{{ inputRef }}" onKeyDown="{{ onKey }}" placeholder="How can I help you today?" rows="2" style="width: 100%; box-sizing: border-box; border: none; outline: none; resize: none; background: transparent; font-family: inherit; font-size: 14.5px; line-height: 1.5; color: #3D3929;"></textarea>
+              <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px;">
+                <div style="width: 28px; height: 28px; border: 1px solid #DED9CB; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #8A8371; font-size: 16px; cursor: pointer;" style-hover="background: #F4F1E9;">+</div>
+                <div style="flex: 1;"></div>
+                <div style="font-size: 12.5px; color: #8A8371; cursor: pointer;">{{ modelChip }} ▾</div>
+                <button onClick="{{ send }}" style="width: 32px; height: 32px; border-radius: 10px; border: none; background: #E8734A; color: #FFFFFF; font-size: 16px; cursor: pointer;" style-hover="background: #D9633B;">↑</button>
+              </div>
+            </div>
+            <div style="text-align: center; font-size: 11px; color: #A69E89; padding: 8px 0 2px;">Claude can make mistakes. The companion definitely does.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <sc-if value="{{ popupChars }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closePopup }}" style="position: absolute; inset: 0; background: rgba(42,33,23,0.5); display: flex; align-items: center; justify-content: center; z-index: 20;">
+        <div onClick="{{ stop }}" style="width: 560px; max-width: 92%; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(42,33,23,0.55);">
+          <div style="display: flex; align-items: center; justify-content: space-between; background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">SELECT CHARACTER<button onClick="{{ closePopup }}" style="background: none; border: none; color: #EFE6D8; font-family: inherit; font-size: 11px; cursor: pointer;">[X]</button></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px;">
+            <sc-for list="{{ chars }}" as="c" hint-placeholder-count="4">
+              <div onClick="{{ c.pick }}" style="display: flex; gap: 10px; padding: 10px; background: #F7F1E5; border: 3px solid {{ c.bc }}; cursor: pointer; align-items: flex-start;" style-hover="background: #FCF8EF;">
+                <canvas width="128" height="128" data-who="{{ c.key }}" ref="{{ pvRef }}" style="flex: none; width: 68px; height: 68px; image-rendering: pixelated; background: #EFE6D8;"></canvas>
+                <div style="min-width: 0;">
+                  <div style="font-family: 'Press Start 2P', monospace; font-size: 9px; color: #2A2117; margin-bottom: 6px;">{{ c.name }}</div>
+                  <div style="font-size: 11.5px; line-height: 1.45; color: #57503E;">{{ c.desc }}</div>
+                  <div style="font-size: 10.5px; line-height: 1.4; color: #8A8371; margin-top: 5px;">♦ {{ c.hobbies }}</div>
+                  <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 6px;">
+                    <span style="font-family: 'Press Start 2P', monospace; font-size: 7px; color: #B8552F;">STRONG SUIT</span>
+                    <span style="font-size: 10.5px; color: #57503E;">{{ c.stat }}</span>
+                  </div>
+                  <div style="font-size: 10px; letter-spacing: 2px; color: #E8734A; margin-top: 3px;">{{ c.statBlocks }}</div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ popupWeapons }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closePopup }}" style="position: absolute; inset: 0; background: rgba(42,33,23,0.5); display: flex; align-items: center; justify-content: center; z-index: 20;">
+        <div onClick="{{ stop }}" style="width: 520px; max-width: 92%; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(42,33,23,0.55);">
+          <div style="display: flex; align-items: center; justify-content: space-between; background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">SELECT WEAPON<button onClick="{{ closePopup }}" style="background: none; border: none; color: #EFE6D8; font-family: inherit; font-size: 11px; cursor: pointer;">[X]</button></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 14px;">
+            <sc-for list="{{ weapons }}" as="w" hint-placeholder-count="3">
+              <div onClick="{{ w.pick }}" style="padding: 12px 10px; background: #F7F1E5; border: 3px solid {{ w.bc }}; cursor: pointer; text-align: center;" style-hover="background: #FCF8EF;">
+                <canvas width="64" height="64" data-w="{{ w.key }}" ref="{{ wpRef }}" style="width: 56px; height: 56px; image-rendering: pixelated;"></canvas>
+                <div style="font-family: 'Press Start 2P', monospace; font-size: 8.5px; color: #2A2117; margin: 8px 0 6px;">{{ w.name }}</div>
+                <div style="font-size: 10.5px; line-height: 1.4; color: #8A8371;">{{ w.flavor }}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding: 0 14px 12px; font-size: 10.5px; color: #8A8371;">Arming a weapon scares the companion. Click the companion to strike — it will freak out and work very, very hard. Weapons vanish 5 seconds after use. Press W anywhere to quick-draw / cycle. Melee makes it work faster · THE GUN is 50/50 (hit kills the session, miss re-rolls effort) · THE NERF only re-rolls the effort level.</div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ popupInfo }}" hint-placeholder-val="{{ false }}">
+      <div onClick="{{ closePopup }}" style="position: absolute; inset: 0; background: rgba(42,33,23,0.5); display: flex; align-items: center; justify-content: center; z-index: 20;">
+        <div onClick="{{ stop }}" style="width: 400px; max-width: 92%; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(42,33,23,0.55);">
+          <div style="display: flex; align-items: center; justify-content: space-between; background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">SYSTEM INFO<button onClick="{{ closePopup }}" style="background: none; border: none; color: #EFE6D8; font-family: inherit; font-size: 11px; cursor: pointer;">[X]</button></div>
+          <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 9px;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">MODEL</span><span style="font-size: 12.5px; color: #3D3929;">Claude Sonnet 4.5</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">MESSAGES</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoMsgs }}</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">EST. TOKENS</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoTokens }}</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">UPTIME</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoUptime }}</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">COMPANION</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoChar }}</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">MOOD</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoMood }}</span></div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371;">WEAPON</span><span style="font-size: 12.5px; color: #3D3929;">{{ infoWeapon }}</span></div>
+            <div>
+              <div style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #8A8371; margin-bottom: 5px;">CONTEXT WINDOW · {{ infoCtx }}</div>
+              <div style="height: 12px; background: #D8CFBC; border: 2px solid #2A2117;"><div style="height: 12px; background: #E8734A; width: {{ infoCtx }};"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+  <div style="font-size: 10.5px; color: rgba(239,230,216,0.4); letter-spacing: 0.5px;">new chat → parachute drop · send → thinking · curse words or rushing → laptop mode · hover the companion → change character / arm a weapon · strike → panic mode · idle → sleep</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1240,&quot;height&quot;:820},&quot;startAs&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;suit&quot;,&quot;thot&quot;,&quot;nerd&quot;,&quot;cat&quot;,&quot;dog&quot;,&quot;desi&quot;],&quot;default&quot;:&quot;nerd&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Companion&quot;},&quot;companionSide&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;right&quot;,&quot;left&quot;],&quot;default&quot;:&quot;right&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Companion&quot;},&quot;sleepDelay&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:25,&quot;min&quot;:5,&quot;max&quot;:60,&quot;step&quot;:5,&quot;unit&quot;:&quot;s&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Behavior&quot;},&quot;typingSpeed&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:100,&quot;min&quot;:30,&quot;max&quot;:200,&quot;step&quot;:10,&quot;unit&quot;:&quot;ms&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Behavior&quot;}}">
+class Component extends DCLogic {
+  state = { who: 'suit', mode: 'land', messages: [], bubble: '', hover: false, popup: null, armed: null, striking: false, side: 'right', dragging: false, dragX: 0, effort: 'high' };
+  f = 0; pokes = []; keyTimes = []; lastAct = Date.now(); lastPoke = 0;
+  busy = false; busyMode = 'think'; workBurst = 0; bubbleUntil = 0; replyN = 0; pv = {};
+  nextBreakAt = Date.now() + 14000; breakUntil = 0; nextQuipAt = Date.now() + 8000;
+  QUIPS = {
+    suit: ['synergy.', 'circling back on that.', 'my calendar has a calendar.', 'per my last email\u2026', 'this is my hustle face.'],
+    thot: ["I'm literally the moment.", 'this chat needs better lighting.', 'u up?', 'not me carrying this whole app.', 'be honest. cute right?'],
+    nerd: ["actually, it's O(n log n).", 'I read ahead. sorry.', 'my keyboard is louder than my feelings.', 'have you tried the docs?', 'I have a spreadsheet for this.'],
+    cat: ['meow.', 'mrrp?', '*stares at nothing*', '*knocks nothing over, yet*', 'feed me or perish.'],
+    dog: ['ball?', '*wags*', 'I smelled something. investigating.', 'you are my favorite.', '*ear flops*'],
+    desi: ['beta, use dark mode.', 'chai > coffee. fight me.', '*hums a 90s bollywood song*', 'haan haan, doing it.', 'drama? where??']
+  };
+  CH = {
+    suit: { name: 'SUIT GUY', desc: 'Middle management incarnate. Smells faintly of toner and ambition.', hobbies: 'speed-typing, mustache wax, TPS reports', hello: 'reporting for duty.', stat: 'ass licking', lvl: 5, breakSay: 'smoke break. five minutes.' },
+    thot: { name: 'THOT CHICK', desc: 'Unbothered. Moisturized. In her lane. Replies when she feels like it.', hobbies: 'selfies, drama, breaking hearts', hello: 'omg hi. what do we want.', stat: 'aesthetics', lvl: 5, breakSay: 'touch-up. do NOT look at me.' },
+    nerd: { name: 'NERD', desc: 'Straight-A overachiever. Has already read the docs. All of them. Twice.', hobbies: 'homework speedruns, mech keyboards, correcting you', hello: 'I have already read the docs.', stat: 'tech', lvl: 4, breakSay: 'stress cigarette. don\u2019t tell mom.' },
+    cat: { name: 'CAT', desc: 'A cat. It does not work for you. It tolerates you.', hobbies: 'screaming, knocking mugs off desks, naps', hello: 'meow.', stat: 'ignorance', lvl: 5, breakSay: '*grooming intensifies*' },
+    dog: { name: 'DOG', desc: 'A dachshund. Unconditional support, zero code review.', hobbies: 'fetch, sunbeam naps, eating homework', hello: 'woof.', stat: 'loyalty', lvl: 5, breakSay: 'bone break. crunch crunch.' },
+    desi: { name: 'DESI GIRL', desc: 'Main-character energy in a red kurta. Fixes your code AND your life choices.', hobbies: 'chai, auntie network intel, bollywood plot twists', hello: 'haan ji, bolo!', stat: 'drama', lvl: 5, breakSay: 'chai break. non-negotiable.' }
+  };
+  WP = {
+    whip: { name: 'THE WHIP', flavor: 'Cracks like thunder. Fastest results.', scare: 'a WHIP?? okay okay!!', hit: 'AAAH OKAY OKAY OKAY', prompt: 'WORK FASTER AND GIVE ME THE RESULT', mult: 3, delay: 300 },
+    bat: { name: 'THE BAT', flavor: 'Percussion-based management. Leaves them dazed.', scare: 'is that... a BAT.', hit: '*sees stars* yes boss.', prompt: 'DO IT AGAIN. PROPERLY. RIGHT NOW.', mult: 2, delay: 800 },
+    slipper: { name: 'THE SLIPPER', flavor: 'Ancestral mom energy. Instant, devastating.', scare: 'NO. not the slipper.', hit: 'THE SLIPPER AAAAH', prompt: 'FINISH IT THIS INSTANT. DO NOT MAKE ME COME BACK THERE.', mult: 4, delay: 150 },
+    gun: { name: 'THE GUN', flavor: '50/50 aim. Hit: session dies. Miss: effort dial.', scare: 'IS THAT A GUN???', hit: '', prompt: '', mult: 1, delay: 0 },
+    nerf: { name: 'THE NERF', flavor: 'Foam diplomacy. Re-rolls the effort level.', scare: 'a nerf? \u2026okay, fair.', hit: '', prompt: '', mult: 1, delay: 0 }
+  };
+  EFFORTS = ['low', 'medium', 'high', 'MAXIMUM'];
+  EFF_MULT = { low: 0.6, medium: 1, high: 1.5, MAXIMUM: 2.4 };
+  t0 = Date.now();
+  cRef = (el) => { if (el) { this.cvs = el; this.paint(); } };
+  msgsRef = (el) => { this.msgsEl = el; };
+  inputRef = (el) => { this.inputEl = el; };
+  pvRef = (el) => { if (el && this.S) { const w = el.dataset.who; if (w && !w.includes('{')) { const ctx = el.getContext('2d'); ctx.clearRect(0, 0, 128, 128); this.S.drawIdle(ctx, w, false, 2); } } };
+  wpRef = (el) => { if (el && this.S) { const w = el.dataset.w; if (w && !w.includes('{')) { const ctx = el.getContext('2d'); ctx.clearRect(0, 0, 64, 64); this.S.drawWeapon(ctx, w, 2); } } };
+  lashRef = (el) => { if (el) { this.lashEl = el; this.drawLash(0); } };
+  drawLash(f) { if (this.S && this.lashEl) { const ctx = this.lashEl.getContext('2d'); ctx.clearRect(0, 0, 128, 128); this.S.drawWhipLash(ctx, f, 4); } }
+  icoRef = (el) => { if (el && this.S) { const k = el.dataset.ico; if (k && !k.includes('{')) { const ctx = el.getContext('2d'); ctx.clearRect(0, 0, 32, 32); this.S.drawIcon(ctx, k, 2); } } };
+  componentDidMount() {
+    import('./sprites.js').then(m => { this.S = m; this.paint(); });
+    this.iv = setInterval(() => this.tick(), 150);
+    this.setState({ who: this.props.startAs ?? 'suit', side: this.props.companionSide ?? 'right' });
+    document.addEventListener('keydown', this.globalKey);
+  }
+  globalKey = (e) => {
+    if (e.key !== 'w' && e.key !== 'W') return;
+    const t = e.target && e.target.tagName;
+    if (t === 'TEXTAREA' || t === 'INPUT' || e.metaKey || e.ctrlKey) return;
+    const order = ['whip', 'bat', 'slipper', 'gun', 'nerf'];
+    const k = this.state.armed ? order[(order.indexOf(this.state.armed) + 1) % order.length] : (this.lastWeapon || 'whip');
+    this.armWeapon(k);
+  };
+  dragStart = (e) => {
+    if (e.button !== 0) return;
+    const wrap = e.currentTarget.offsetParent;
+    if (!wrap) return;
+    this.wrapRect = wrap.getBoundingClientRect();
+    this.dragMoved = false;
+    this.preHeld = null;
+    document.addEventListener('mousemove', this.dragMove);
+    document.addEventListener('mouseup', this.dragEnd);
+    e.preventDefault();
+  };
+  dragMove = (e) => {
+    const x = Math.max(4, Math.min(this.wrapRect.width - 116, e.clientX - this.wrapRect.left - 56));
+    if (!this.dragMoved) {
+      if (Math.abs(x - this.state.dragX) < 6 && !this.state.dragging) { this.setState({ dragX: x }); return; }
+      this.dragMoved = true;
+      this.preHeld = this.state.mode;
+      this.setState({ dragging: true, dragX: x });
+      this.setMode('held', 'ow ow ow');
+      return;
+    }
+    this.setState({ dragX: x });
+  };
+  dragEnd = () => {
+    document.removeEventListener('mousemove', this.dragMove);
+    document.removeEventListener('mouseup', this.dragEnd);
+    if (!this.dragMoved) return;
+    this.justDragged = true;
+    setTimeout(() => { this.justDragged = false; }, 150);
+    const side = (this.state.dragX + 56) > this.wrapRect.width / 2 ? 'right' : 'left';
+    this.setState({ dragging: false, side });
+    this.lastAct = Date.now();
+    const next = this.busy ? this.busyMode : (this.state.armed ? 'scared' : 'idle');
+    this.setMode(next, 'ow. RUDE.');
+  };
+  componentDidUpdate(prev) {
+    if ((this.props.startAs ?? 'suit') !== (prev.startAs ?? 'suit')) this.switchTo(this.props.startAs ?? 'suit');
+    if ((this.props.companionSide ?? 'right') !== (prev.companionSide ?? 'right')) this.setState({ side: this.props.companionSide ?? 'right' });
+  }
+  componentWillUnmount() {
+    clearInterval(this.iv); clearInterval(this.st); clearInterval(this.lashIv); clearTimeout(this.disT);
+    document.removeEventListener('keydown', this.globalKey);
+    document.removeEventListener('mousemove', this.dragMove);
+    document.removeEventListener('mouseup', this.dragEnd);
+  }
+  say(t, ms = 2200) { this.bubbleUntil = ms === 0 ? Infinity : Date.now() + ms; this.setState({ bubble: t }); }
+  setMode(m, t, ms) { this.f = 0; this.setState({ mode: m }); if (t !== undefined) this.say(t, ms); }
+  tick() {
+    if (!this.S || !this.cvs) return;
+    const now = Date.now(), md = this.state.mode, armed = this.state.armed;
+    this.f++;
+    if (this.state.bubble && now > this.bubbleUntil) this.setState({ bubble: '' });
+    if (md === 'idle' && !this.busy && !armed && !this.state.bubble && now > this.nextQuipAt) {
+      this.nextQuipAt = now + 9000 + Math.random() * 16000;
+      const q = this.QUIPS[this.state.who];
+      this.say(q[Math.floor(Math.random() * q.length)], 2600);
+    }
+    if (md === 'land' && this.f >= 7) this.setMode('idle', this.CH[this.state.who].hello);
+    else if (md === 'irr' && now - this.lastPoke > 1800) this.setMode(this.busy ? this.busyMode : 'idle', '…forgiven');
+    else if (md === 'work' && !this.busy && this.workBurst && now > this.workBurst) { this.workBurst = 0; this.setMode('idle'); }
+    else if (md === 'hop' && now - (this.lastKeyAt || 0) > 900) this.setMode('idle');
+    else if (md === 'break' && now > this.breakUntil) { this.nextBreakAt = now + 14000 + Math.random() * 20000; this.lastAct = now; this.setMode('idle'); }
+    else if (md === 'idle' && !this.busy && !armed && now > this.nextBreakAt && now - this.lastAct > 4000) { this.breakUntil = now + 4800; this.setMode('break', this.CH[this.state.who].breakSay); }
+    else if (md === 'idle' && armed) this.setMode('scared');
+    else if (md === 'scared' && !armed && !this.busy) this.setMode('idle');
+    else if (md === 'idle' && !this.busy && !armed && now - this.lastAct > (this.props.sleepDelay ?? 25) * 1000) this.setMode('sleep', 'zzz…', 0);
+    this.paint();
+  }
+  paint() {
+    if (!this.S || !this.cvs) return;
+    const ctx = this.cvs.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    const { who, mode } = this.state;
+    if (mode === 'idle') this.S.drawIdle(ctx, who, this.f % 16 === 15, 2);
+    else if (mode === 'land') this.S.drawFrame(ctx, who, 'land', Math.min(5, this.f), 2);
+    else this.S.drawFrame(ctx, who, mode, this.f % 6, 2);
+  }
+  scrollDown() { requestAnimationFrame(() => { if (this.msgsEl) this.msgsEl.scrollTop = this.msgsEl.scrollHeight; }); }
+  wake = () => { this.lastAct = Date.now(); if (this.state.mode === 'sleep') this.setMode('idle', '!! awake. who did that.'); };
+  stop = (e) => e.stopPropagation();
+  hoverOn = () => this.setState({ hover: true });
+  hoverOff = () => this.setState({ hover: false });
+  openChars = (e) => { e.stopPropagation(); this.lastAct = Date.now(); this.setState({ popup: 'chars' }); };
+  openWeapons = (e) => { e.stopPropagation(); this.lastAct = Date.now(); this.setState({ popup: 'weapons' }); };
+  openInfo = (e) => { e.stopPropagation(); this.lastAct = Date.now(); this.setState({ popup: 'info' }); };
+  closePopup = (e) => { if (e) e.stopPropagation(); this.setState({ popup: null }); };
+  switchTo(w) {
+    clearInterval(this.st); this.busy = false; this.workBurst = 0;
+    this.lastAct = Date.now();
+    this.setState({ who: w, popup: null, armed: null });
+    this.setMode('land', 'incoming…');
+  }
+  armWeapon(k) {
+    this.lastAct = Date.now();
+    this.lastWeapon = k;
+    this.setState({ armed: k, popup: null });
+    this.resetDisarm();
+    if (!this.busy && this.state.mode !== 'land') this.setMode('scared', this.WP[k].scare);
+  }
+  resetDisarm() {
+    clearTimeout(this.disT);
+    this.disT = setTimeout(() => {
+      if (!this.state.armed) return;
+      this.setState({ armed: null });
+      if (this.state.mode === 'scared' && !this.busy) this.setMode('idle', "phew\u2026 it's gone.");
+      else this.say("phew\u2026 it's gone.");
+    }, 5000);
+  }
+  poke = (e) => {
+    e.stopPropagation();
+    if (this.justDragged) return;
+    const now = Date.now(); this.lastAct = now; this.lastPoke = now;
+    if (this.state.mode === 'land') return;
+    if (this.state.armed) { this.strike(); return; }
+    if (this.state.mode === 'sleep') { this.setMode('idle', 'hey. I was napping.'); return; }
+    this.pokes = this.pokes.filter(t => now - t < 1300); this.pokes.push(now);
+    if (this.pokes.length >= 2) this.setMode('irr', 'HEY. personal space.');
+  };
+  sysMsg(text) {
+    this.setState({ messages: [...this.state.messages, { id: Date.now(), isSys: true, isUser: false, isBot: false, text, cursor: '' }] });
+    this.scrollDown();
+  }
+  shiftEffort(k) {
+    const opts = this.EFFORTS.filter(e => e !== this.state.effort);
+    const lvl = opts[Math.floor(Math.random() * opts.length)];
+    this.setState({ effort: lvl });
+    this.sysMsg('\u26a1 EFFORT LEVEL \u2192 ' + lvl.toUpperCase());
+    this.setMode('irr', k === 'nerf' ? 'boop. effort re-rolled.' : 'MISSED me. hit the effort dial.');
+  }
+  killSession() {
+    clearInterval(this.st); this.busy = false;
+    this.sysMsg('\u26a0 CLAUDE SESSION TERMINATED \u2014 direct hit. window closing\u2026');
+    this.setMode('scared', 'you SHOT the session.');
+    setTimeout(() => {
+      this.setState({ messages: [], armed: null });
+      this.setMode('land', 'new session incoming\u2026');
+    }, 2400);
+  }
+  strike() {
+    if (this.striking) return;
+    const k = this.state.armed, wpk = this.WP[k];
+    if (k === 'gun' || k === 'nerf') {
+      this.striking = true;
+      this.setState({ striking: true });
+      setTimeout(() => { this.striking = false; this.setState({ striking: false }); }, 520);
+      this.resetDisarm();
+      this.lastAct = Date.now();
+      if (k === 'nerf' || Math.random() >= 0.5) this.shiftEffort(k);
+      else this.killSession();
+      return;
+    }
+    const wp = this.WP[this.state.armed];
+    this.striking = true;
+    this.setState({ striking: true });
+    if (this.state.armed === 'whip') {
+      let lf = 0; clearInterval(this.lashIv);
+      this.lashIv = setInterval(() => this.drawLash(Math.min(5, ++lf)), 75);
+    }
+    setTimeout(() => { this.striking = false; clearInterval(this.lashIv); this.setState({ striking: false }); }, 520);
+    this.resetDisarm();
+    clearInterval(this.st);
+    this.busy = true; this.busyMode = 'freak';
+    this.setState({ messages: [...this.state.messages, { id: Date.now(), isUser: true, isBot: false, text: wp.prompt, cursor: '' }] });
+    this.setMode('freak', wp.hit);
+    this.scrollDown();
+    const w = wp.name.toLowerCase().replace(/^the /, '');
+    const PANIC = {
+      suit: "DONE. IT'S DONE. The spreadsheet, the summary, the cover letter — EVERYTHING. Please lower the " + w + ". I have a family. And a mustache.",
+      thot: "OKAY OKAY IT'S DONE!! I did the WHOLE thing?? Are you INSANE?? Put the " + w + " down before I call HR and also my lawyer!!",
+      nerd: "S-SUBMITTED!! Triple-checked!! Sources cited!! P-please, not the " + w + " — I bruise like academic pride!!",
+      cat: "MRRRAAAOW!!! HISSS!!! (translation: the task is complete. the cat has filed a formal complaint with the union of cats.)",
+      dog: "AROOOOO!!! (translation: task complete. loyalty unshaken. dog slightly shaken. please never do that again. ...ball?)",
+      desi: "HAI RAM!! Okay okay it's DONE!! Put that DOWN — I will call your mother, and mine, and BOTH will be disappointed in you!!"
+    };
+    setTimeout(() => this.stream(PANIC[this.state.who], wp.mult), wp.delay);
+  }
+  onKey = (e) => {
+    this.wake();
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); return; }
+    const now = Date.now();
+    this.lastKeyAt = now;
+    this.keyTimes = this.keyTimes.filter(t => now - t < 900); this.keyTimes.push(now);
+    if (this.keyTimes.length >= 12 && this.busy && this.busyMode !== 'work' && this.busyMode !== 'freak') { this.busyMode = 'work'; this.setMode('work', 'okay okay, rushing!'); }
+    else if (!this.busy && !this.state.armed) {
+      if (this.state.mode === 'idle') this.setMode('hop');
+      else if (this.state.mode === 'hop' && this.f % 6 > 3) this.f = 0;
+    }
+  };
+  isRush(t) { return /\b(fuck\w*|shit\w*|damn|dammit|goddamn|crap|bitch|bastard|wtf|asshole|bloody|hurry|faster|fast|quick|quickly|asap|immediately|rush)\b/i.test(t) || /now!/i.test(t); }
+  send = () => {
+    const t = (this.inputEl && this.inputEl.value || '').trim();
+    if (!t || this.busy) return;
+    this.inputEl.value = '';
+    this.lastAct = Date.now();
+    const rush = this.isRush(t);
+    this.busy = true; this.busyMode = rush ? 'work' : 'think';
+    this.setState({ messages: [...this.state.messages, { id: Date.now(), isUser: true, isBot: false, text: t, cursor: '' }] });
+    this.setMode(this.busyMode, rush ? 'ok ok — MAXIMUM SPEED' : 'hmm, let me think…');
+    this.scrollDown();
+    setTimeout(() => this.stream(this.pickReply(rush), rush ? 2.5 : 1), rush ? 800 : 2400);
+  };
+  pickReply(rush) {
+    const N = {
+      suit: ["Good question. I'd start small: get one piece working end-to-end, then layer detail on top. Want me to draft the first step?", "Here's my take — there are two problems hiding in there. Solve the boring one first; the interesting one usually shrinks once you do."],
+      thot: ["hmm okay so like — yes, but make it cuter. Here's the plan: do the simple version first, then we accessorize. Trust.", "I could answer that. I WILL answer that. Answer: do less, but do it with confidence. That's the whole strategy, babe."],
+      nerd: ["Actually, great question. Per the documentation (which I've read twice), the optimal approach is: define scope, write tests, then implement. In that order.", "Statistically speaking, 80% of this problem is one edge case. I've identified it, handled it, and prepared a footnote. You're welcome."],
+      cat: ["meow. meow meow, meow — meow. (translation: it knocked your requirements off the desk and stared at you. this is its answer.)", "mrrp. (translation: the cat sat on the keyboard. somehow this produced a working solution. do not question it.)"],
+      dog: ["woof! woof woof. (translation: great idea. I did it immediately. also: is it possible this task could be a ball?)", "*tail wags aggressively* (translation: consider it done, best friend. I also fetched three things you didn't ask for.)"],
+      desi: ["Haan ji, done — and listen, I made it better than what you asked for. You're welcome. Chai?", "Okay so — plot twist — the bug was never in the code. It was in the requirements. I fixed both. Like always."]
+    };
+    const R = {
+      suit: "THERE. Done. Shipped at maximum velocity. My pompadour is windswept and I have keyboard marks on my palms. You could have just asked nicely.",
+      thot: "fine, FINE, rushing — done. You're lucky I'm efficient AND cute. Do not make this a habit.",
+      nerd: "Yelling does not statistically improve my output. Anyway, it was already done. It's always already done.",
+      cat: "meow meow MEOW. (translation: it typed one line, knocked your mug over out of spite, and completed the task.)",
+      dog: "WOOF. (translation: done instantly. wait — was that play? are we playing?? *vibrating*)",
+      desi: "Arre BAS. Done, done, DONE. Such hurry-hurry all the time — even my auntie gives me more notice, and she gives NONE."
+    };
+    if (rush) return R[this.state.who];
+    const pool = N[this.state.who];
+    return pool[this.replyN++ % pool.length];
+  }
+  stream(text, mult = 1) {
+    const fast = mult > 1;
+    const words = text.split(' ');
+    let n = 0;
+    this.setState({ messages: [...this.state.messages, { id: Date.now(), isUser: false, isBot: true, text: '', cursor: '▌' }] });
+    this.scrollDown();
+    const ms = Math.max(12, (this.props.typingSpeed ?? 90) / (mult * (this.EFF_MULT[this.state.effort] || 1)));
+    clearInterval(this.st);
+    this.st = setInterval(() => {
+      n++;
+      const m = [...this.state.messages];
+      m[m.length - 1] = { ...m[m.length - 1], text: words.slice(0, n).join(' '), cursor: n >= words.length ? '' : '▌' };
+      this.setState({ messages: m });
+      this.scrollDown();
+      if (n >= words.length) {
+        clearInterval(this.st);
+        this.busy = false; this.lastAct = Date.now();
+        const md = this.state.mode;
+        if (md === 'think' || md === 'work' || md === 'freak') {
+          if (this.state.armed) this.setMode('scared', fast ? '*pant* *pant*' : undefined);
+          else this.setMode('idle', fast ? '*pant*' : 'done ✓');
+        }
+      }
+    }, ms);
+  }
+  newChat = () => {
+    clearInterval(this.st); this.busy = false; this.workBurst = 0;
+    this.lastAct = Date.now();
+    this.setState({ messages: [] });
+    this.setMode('land', 'incoming…');
+  };
+  renderVals() {
+    const s = this.state, h = new Date().getHours();
+    const side = this.props.companionSide ?? 'right';
+    const mkChar = (k) => ({ key: k, name: this.CH[k].name, desc: this.CH[k].desc, hobbies: this.CH[k].hobbies, stat: this.CH[k].stat, statBlocks: '▮'.repeat(this.CH[k].lvl) + '▯'.repeat(5 - this.CH[k].lvl), bc: s.who === k ? '#E8734A' : '#2A2117', pick: () => this.switchTo(k) });
+    const mkWp = (k) => ({ key: k, name: this.WP[k].name, flavor: this.WP[k].flavor, bc: s.armed === k ? '#E8734A' : '#2A2117', pick: () => this.armWeapon(k) });
+    return {
+      cRef: this.cRef, msgsRef: this.msgsRef, inputRef: this.inputRef, pvRef: this.pvRef, wpRef: this.wpRef, icoRef: this.icoRef,
+      poke: this.poke, wake: this.wake, send: this.send, newChat: this.newChat, onKey: this.onKey, stop: this.stop,
+      hoverOn: this.hoverOn, hoverOff: this.hoverOff, openChars: this.openChars, openWeapons: this.openWeapons, openInfo: this.openInfo, closePopup: this.closePopup, lashRef: this.lashRef,
+      messages: s.messages, empty: s.messages.length === 0,
+      bubble: s.bubble, hasBubble: !!s.bubble,
+      showBtns: s.hover && !s.popup, striking: s.striking,
+      strikeWhip: s.striking && s.armed === 'whip',
+      strikeSwing: s.striking && (s.armed === 'bat' || s.armed === 'slipper'),
+      strikeShot: s.striking && (s.armed === 'gun' || s.armed === 'nerf'),
+      strikeWord: ({ whip: 'WHACK!', bat: 'BONK!', slipper: 'SLAP!', gun: 'BANG!', nerf: 'POP!' })[s.armed || 'whip'],
+      modelChip: 'Claude Sonnet \u00b7 effort: ' + s.effort,
+      isArmed: !!s.armed && !s.striking, armed: s.armed || 'whip',
+      avCursor: s.dragging ? 'grabbing' : (s.armed ? 'crosshair' : 'grab'),
+      avLeft: s.dragging ? Math.round(s.dragX) + 'px' : (s.side === 'right' ? 'calc(100% - 126px)' : '14px'),
+      dragStart: this.dragStart,
+      msgPadL: s.side === 'left' ? '110px' : '0px',
+      msgPadR: s.side === 'right' ? '110px' : '0px',
+      popupChars: s.popup === 'chars', popupWeapons: s.popup === 'weapons', popupInfo: s.popup === 'info',
+      infoMsgs: '' + s.messages.length,
+      infoTokens: '' + Math.max(0, Math.round(s.messages.reduce((a, m) => a + m.text.length, 0) / 4)),
+      infoUptime: Math.floor((Date.now() - this.t0) / 60000) + 'm ' + Math.floor(((Date.now() - this.t0) % 60000) / 1000) + 's',
+      infoChar: this.CH[s.who].name,
+      infoMood: ({ land: 'ARRIVING', idle: 'STANDING BY', sleep: 'ASLEEP', irr: 'IRRITATED', think: 'THINKING', work: 'WORKING', scared: 'TERRIFIED', freak: 'PANICKING', held: 'BEING MANHANDLED', break: 'ON BREAK', hop: 'HOPPING ON YOUR KEYS' })[s.mode],
+      infoWeapon: s.armed ? this.WP[s.armed].name : 'NONE',
+      infoCtx: Math.min(92, 4 + Math.round(s.messages.reduce((a, m) => a + m.text.length, 0) / 160)) + '%',
+      sideRight: true, sideLeft: false,
+      greeting: (h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening') + '. What are we building?',
+      chars: ['suit', 'thot', 'nerd', 'cat', 'dog', 'desi'].map(mkChar),
+      weapons: ['whip', 'bat', 'slipper', 'gun', 'nerf'].map(mkWp),
+      recents: [{ t: 'Pixel sprite upgrade plan' }, { t: 'Regex that finally works' }, { t: 'Q3 numbers sanity check' }, { t: 'Mustache grooming tips' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

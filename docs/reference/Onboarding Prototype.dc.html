@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #101418; overflow: hidden; }
+  a { color: #F2C464; text-decoration: none; }
+  a:hover { color: #F5F1EA; }
+  @keyframes ppBlink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: 0; } }
+  @keyframes ppFall { 0% { transform: translateY(-40px) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(540deg); opacity: 0.7; } }
+  @keyframes ppSlide { 0% { transform: translateX(120%); } 100% { transform: translateX(0); } }
+  @keyframes ppPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,196,100,0.8); } 50% { box-shadow: 0 0 0 10px rgba(242,196,100,0); } }
+  @keyframes ppTarget { 0%, 100% { opacity: 0.9; transform: scale(1); } 50% { opacity: 0.3; transform: scale(1.15); } }
+</style>
+</helmet>
+<div data-screen-label="Onboarding" style="position: relative; width: 100vw; height: 100vh; overflow: hidden; background: linear-gradient(165deg, #3E4A5C 0%, #232B36 55%, #171D25 100%); font-family: -apple-system, 'Segoe UI', sans-serif;">
+  <div style="position: absolute; top: 0; left: 0; right: 0; height: 26px; background: rgba(20,24,30,0.72); backdrop-filter: blur(8px); display: flex; align-items: center; gap: 18px; padding: 0 14px; box-sizing: border-box; font-size: 12px; color: rgba(245,241,234,0.85); z-index: 2;">
+    <span style="font-size: 13px;"></span><span style="font-weight: 600;">Finder</span><span>File</span><span>Edit</span><span>View</span>
+    <span style="flex: 1;"></span>
+    <sc-if value="{{ trayVisible }}" hint-placeholder-val="{{ false }}">
+      <span style="width: 18px; height: 18px; background: #E8734A; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #FFF; animation: ppPulse 1.2s ease-out 3;">✳</span>
+    </sc-if>
+    <span>Tue 5:04 PM</span>
+  </div>
+  <sc-if value="{{ showTarget }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: {{ targetX }}; top: {{ targetY }}; width: 132px; height: 20px; border: 3px dashed #F2C464; border-radius: 6px; animation: ppTarget 0.8s infinite; z-index: 3;"></div>
+  </sc-if>
+  <sc-if value="{{ petVisible }}" hint-placeholder-val="{{ false }}">
+    <div onMouseDown="{{ petDown }}" onClick="{{ petClick }}" style="position: absolute; left: {{ petX }}; top: {{ petY }}; width: 120px; height: 120px; z-index: 5; cursor: {{ petCursor }};">
+      <canvas width="128" height="128" ref="{{ cRef }}" style="display: block; width: 120px; height: 120px; image-rendering: pixelated;"></canvas>
+      <sc-if value="{{ hasBubble }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; top: -16px; left: 50%; transform: translateX(-50%); background: #3D3929; color: #F5F1EA; font-size: 11px; padding: 4px 9px; border-radius: 9px; white-space: nowrap;">{{ bubble }}</div>
+      </sc-if>
+      <sc-if value="{{ whack }}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; top: -34px; left: -30px; font-family: 'Press Start 2P', monospace; font-size: 11px; color: #F2C464;">WHACK!</div>
+      </sc-if>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepBoot }}" hint-placeholder-val="{{ true }}">
+    <div onClick="{{ bootNext }}" style="position: absolute; inset: 0; background: #060708; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; cursor: pointer;">
+      <div style="font-family: 'Press Start 2P', monospace; font-size: 26px; color: #E8734A; text-shadow: 4px 4px 0 rgba(232,115,74,0.25);">PIXEL PAL</div>
+      <div style="font-family: 'Press Start 2P', monospace; font-size: 10px; color: #8B95A0;">v1.0 · THE HIRING PROCESS</div>
+      <div style="font-family: 'Press Start 2P', monospace; font-size: 11px; color: #F2C464; animation: ppBlink 1.1s step-end infinite;">CLICK TO START</div>
+      <div style="display: flex; gap: 4px;"><span style="width: 10px; height: 10px; background: #E8734A;"></span><span style="width: 10px; height: 10px; background: #F2C464;"></span><span style="width: 10px; height: 10px; background: #6FA8DC;"></span><span style="width: 10px; height: 10px; background: #E8638C;"></span></div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepDrop }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 50%; top: 12%; transform: translateX(-50%); z-index: 8; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(0,0,0,0.45); padding: 16px 20px; width: 380px; text-align: center;">
+      <div style="font-family: 'Press Start 2P', monospace; font-size: 11px; color: #2A2117; margin-bottom: 10px;">STEP 1 · THE DROP</div>
+      <div style="font-size: 13px; color: #57503E; line-height: 1.5;">Your new hire is inbound. Watch the landing zone.</div>
+      <sc-if value="{{ landed }}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{ toCast }}" style="margin-top: 12px; font-family: 'Press Start 2P', monospace; font-size: 10px; padding: 10px 16px; background: #E8734A; color: #FFF; border: 3px solid #2A2117; box-shadow: 3px 3px 0 #2A2117; cursor: pointer;">CONTINUE ▸</button>
+      </sc-if>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepCast }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: 620px; max-width: 94%; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(0,0,0,0.45);">
+      <div style="background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">STEP 2 · CASTING CALL</div>
+      <div style="padding: 12px 14px 4px; font-size: 12.5px; color: #57503E;">Pick your employee. The others will cope.</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px 14px;">
+        <sc-for list="{{ chars }}" as="c" hint-placeholder-count="4">
+          <div onClick="{{ c.pick }}" style="display: flex; gap: 10px; padding: 9px; background: #F7F1E5; border: 3px solid {{ c.bc }}; cursor: pointer; align-items: flex-start;" style-hover="background: #FCF8EF;">
+            <canvas width="128" height="128" data-who="{{ c.key }}" ref="{{ pvRef }}" style="flex: none; width: 60px; height: 60px; image-rendering: pixelated; background: #EFE6D8;"></canvas>
+            <div style="min-width: 0;">
+              <div style="font-family: 'Press Start 2P', monospace; font-size: 8.5px; color: #2A2117; margin-bottom: 5px;">{{ c.name }}</div>
+              <div style="font-size: 10.5px; line-height: 1.4; color: #57503E;">{{ c.desc }}</div>
+              <div style="display: flex; align-items: baseline; gap: 5px; margin-top: 4px;"><span style="font-family: 'Press Start 2P', monospace; font-size: 6.5px; color: #B8552F;">STRONG SUIT</span><span style="font-size: 10px; color: #57503E;">{{ c.stat }}</span></div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding: 0 14px 14px; display: flex; justify-content: flex-end;">
+        <button onClick="{{ toPerms }}" style="font-family: 'Press Start 2P', monospace; font-size: 10px; padding: 10px 16px; background: #E8734A; color: #FFF; border: 3px solid #2A2117; box-shadow: 3px 3px 0 #2A2117; cursor: pointer;">HIRE ▸</button>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepPerm }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 50%; top: 14%; transform: translateX(-50%); z-index: 8; width: 460px; max-width: 94%; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(0,0,0,0.45);">
+      <div style="background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px; display: flex; justify-content: space-between;">STEP 3 · PAPERWORK<span>{{ permCount }}</span></div>
+      <div style="padding: 14px 16px;">
+        <div style="font-family: 'Press Start 2P', monospace; font-size: 10px; color: #B8552F; margin-bottom: 8px;">{{ permTitle }}</div>
+        <div style="font-size: 13px; line-height: 1.55; color: #57503E;">{{ permWhy }}</div>
+        <div style="margin-top: 10px; background: #2A2117; color: #9CE8A0; font-family: monospace; font-size: 11px; padding: 8px 10px; white-space: pre-wrap;">{{ permSnippet }}</div>
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px;">
+          <button onClick="{{ permSkip }}" style="font-family: 'Press Start 2P', monospace; font-size: 9px; padding: 9px 12px; background: none; color: #8A8371; border: 3px solid #8A8371; cursor: pointer;">SKIP</button>
+          <button onClick="{{ permAsk }}" style="font-family: 'Press Start 2P', monospace; font-size: 9px; padding: 9px 14px; background: #E8734A; color: #FFF; border: 3px solid #2A2117; box-shadow: 3px 3px 0 #2A2117; cursor: pointer;">GRANT ▸</button>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 12px;">
+          <sc-for list="{{ permTicks }}" as="p" hint-placeholder-count="3">
+            <span style="font-size: 11px; color: {{ p.col }};">{{ p.t }}</span>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ osDialog }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.35); z-index: 12; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; background: rgba(246,246,248,0.98); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); padding: 20px 18px 14px; text-align: center;">
+        <div style="width: 44px; height: 44px; margin: 0 auto 10px; background: #E8734A; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 22px;">✳</div>
+        <div style="font-size: 13px; font-weight: 600; color: #1D1D1F; line-height: 1.4;">{{ osTitle }}</div>
+        <div style="font-size: 11.5px; color: #6E6E73; margin-top: 6px; line-height: 1.45;">{{ osBody }}</div>
+        <div style="display: flex; gap: 8px; margin-top: 16px;">
+          <button onClick="{{ osDeny }}" style="flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid #D2D2D7; background: #FFF; font-size: 12.5px; color: #1D1D1F; cursor: pointer;">Don’t Allow</button>
+          <button onClick="{{ osAllow }}" style="flex: 1; padding: 8px 0; border-radius: 8px; border: none; background: #0A84FF; font-size: 12.5px; font-weight: 600; color: #FFF; cursor: pointer;">Allow</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 38px; right: 14px; z-index: 11; width: 280px; background: rgba(246,246,248,0.96); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,0.4); padding: 10px 12px; display: flex; gap: 10px; align-items: center; animation: ppSlide 0.35s ease-out;">
+      <div style="width: 30px; height: 30px; background: #E8734A; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #FFF; font-size: 15px;">✳</div>
+      <div><div style="font-size: 12px; font-weight: 600; color: #1D1D1F;">PIXEL PAL</div><div style="font-size: 11.5px; color: #6E6E73;">testing. hi.</div></div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepSpar }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 20px; bottom: 20px; z-index: 8; width: 300px; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(0,0,0,0.45);">
+      <div style="background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">STEP 4 · SPARRING</div>
+      <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+        <sc-for list="{{ tasks }}" as="t" hint-placeholder-count="4">
+          <div style="display: flex; gap: 8px; align-items: baseline;"><span style="font-family: 'Press Start 2P', monospace; font-size: 9px; color: {{ t.col }};">{{ t.mark }}</span><span style="font-size: 12.5px; color: #57503E;">{{ t.label }}</span></div>
+        </sc-for>
+        <sc-if value="{{ sparDone }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ toDone }}" style="margin-top: 6px; font-family: 'Press Start 2P', monospace; font-size: 10px; padding: 10px 14px; background: #E8734A; color: #FFF; border: 3px solid #2A2117; box-shadow: 3px 3px 0 #2A2117; cursor: pointer;">GRADUATE ▸</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ stepDone }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 50%; top: 16%; transform: translateX(-50%); z-index: 8; width: 420px; background: #EFE6D8; border: 4px solid #2A2117; box-shadow: 8px 8px 0 rgba(0,0,0,0.45); text-align: center; padding-bottom: 16px;">
+      <div style="background: #2A2117; color: #F2C464; padding: 10px 14px; font-family: 'Press Start 2P', monospace; font-size: 11px;">FIRST DAY COMPLETE</div>
+      <div style="font-size: 13px; color: #57503E; line-height: 1.6; padding: 14px 18px;">Onboarding done. I live in the menu bar now (see the pulsing ✳). Hooks installed, MCP linked.</div>
+      <div style="font-family: 'Press Start 2P', monospace; font-size: 8px; color: #B8552F; padding: 0 18px 12px; animation: ppBlink 1.1s step-end infinite;">OPENING CLAUDE IN 5 SECONDS…</div>
+      <button onClick="{{ restart }}" style="font-family: 'Press Start 2P', monospace; font-size: 9px; padding: 9px 14px; background: none; color: #8A8371; border: 3px solid #8A8371; cursor: pointer;">REPLAY ONBOARDING</button>
+    </div>
+    <sc-for list="{{ confetti }}" as="cf" hint-placeholder-count="0">
+      <span style="position: absolute; top: -20px; left: {{ cf.x }}; width: 9px; height: 9px; background: {{ cf.c }}; z-index: 9; animation: ppFall {{ cf.d }} linear {{ cf.delay }} 1 forwards;"></span>
+    </sc-for>
+  </sc-if>
+  <div style="position: absolute; bottom: 14px; right: 16px; z-index: 8; display: flex; gap: 6px; align-items: center;">
+    <sc-for list="{{ dots }}" as="d" hint-placeholder-count="6">
+      <span style="width: 10px; height: 10px; background: {{ d.c }}; border: 2px solid #2A2117;"></span>
+    </sc-for>
+    <a onClick="{{ toDone }}" style="margin-left: 10px; font-family: 'Press Start 2P', monospace; font-size: 8px; color: rgba(245,241,234,0.5); cursor: pointer;">SKIP ALL</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:800}}">
+class Component extends DCLogic {
+  state = { step: 'boot', who: 'suit', mode: 'idle', bubble: '', petVisible: false, landed: false, permIdx: 0, perms: [null, null, null, null], osDialog: false, toast: false, whack: false, tasks: { poke: false, weapon: false, strike: false, drag: false }, armed: false, px: 0, py: 0, dragging: false };
+  chatHref = 'Claude Chat Prototype.dc.html';
+  f = 0; pokes = []; bubbleUntil = 0;
+  CH = {
+    suit: { name: 'SUIT GUY', desc: 'Middle management incarnate.', stat: 'ass licking', hello: 'reporting for duty.' },
+    thot: { name: 'THOT CHICK', desc: 'Unbothered. Moisturized. In her lane.', stat: 'aesthetics', hello: 'omg hi. what do we want.' },
+    nerd: { name: 'NERD', desc: 'Read the docs. All of them. Twice.', stat: 'tech', hello: 'I have already read the docs.' },
+    cat: { name: 'CAT', desc: 'A cat. It tolerates you.', stat: 'ignorance', hello: 'meow.' },
+    dog: { name: 'DOG', desc: 'A dachshund. Zero code review.', stat: 'loyalty', hello: 'woof.' },
+    desi: { name: 'DESI GIRL', desc: 'Fixes code and life choices.', stat: 'drama', hello: 'haan ji, bolo!' }
+  };
+  PERMS = [
+    { title: 'QUEST 1 · LET ME WATCH THE TERMINAL', why: 'Installs Claude Code hooks so I can mirror what Claude is doing — parachute on session start, lightbulb while it thinks, laptop mode while it runs tools.', snippet: 'hooks: SessionStart / PreToolUse / Stop\n→ pixelpal-emit <event>   (~/.claude/settings.json)', os: null, react: 'work' },
+    { title: 'QUEST 2 · GIVE ME A VOICE', why: 'Notification permission. When Claude finishes a task or needs you, I deliver it — bubble, jump, sound, and a real macOS notification.', snippet: 'UNUserNotificationCenter.requestAuthorization(\n  options: [.alert, .sound])', os: { t: '“PixelPal” Would Like to Send You Notifications', b: 'Notifications may include alerts, sounds, and icon badges.' }, react: 'think' },
+    { title: 'QUEST 3 · LET ME TYPE (FOR THE WHIP)', why: 'Accessibility permission. When you strike me with a weapon, I type the demand straight into your live Claude Code session. I am… not thrilled about this one.', snippet: 'AXIsProcessTrustedWithOptions(...)\nfallback: tmux send-keys -t claude', os: { t: '“PixelPal” would like to control this computer using accessibility features.', b: 'Grant access in Privacy &amp; Security. This demo simulates the dialog.' }, react: 'scared' },
+    { title: 'QUEST 4 · INSTALL &amp; LINK THE MCP SERVER', why: 'Registers my MCP server with Claude Code, so Claude itself can talk to me: make me speak, change my mood, celebrate, deliver notifications — and hear about it when you hit me.', snippet: 'claude mcp add pixelpal ~/.pixelpal/bin/pixelpal-mcp\n✓ say · set_mood · notify · celebrate · get_companion_status', os: null, react: 'think' }
+  ];
+  cRef = (el) => { if (el) { this.cvs = el; this.paint(); } };
+  pvRef = (el) => { if (el && this.S) { const w = el.dataset.who; if (w && !w.includes('{')) { const ctx = el.getContext('2d'); ctx.clearRect(0, 0, 128, 128); this.S.drawIdle(ctx, w, false, 2); } } };
+  componentDidMount() {
+    import('./sprites.js').then(m => { this.S = m; this.paint(); });
+    this.iv = setInterval(() => this.tick(), 150);
+    document.addEventListener('keydown', this.key);
+    this.setState({ px: Math.max(40, window.innerWidth - 240), py: Math.max(60, window.innerHeight - 220) });
+  }
+  componentWillUnmount() { clearInterval(this.iv); document.removeEventListener('keydown', this.key); document.removeEventListener('mousemove', this.mm); document.removeEventListener('mouseup', this.mu); }
+  say(t, ms = 2400) { this.bubbleUntil = Date.now() + ms; this.setState({ bubble: t }); }
+  setMode(m, t) { this.f = 0; this.setState({ mode: m }); if (t) this.say(t); }
+  tick() {
+    if (!this.S || !this.cvs) return;
+    this.f++;
+    const s = this.state;
+    if (s.bubble && Date.now() > this.bubbleUntil) this.setState({ bubble: '' });
+    if (s.mode === 'land' && this.f >= 7) { this.setMode('idle', this.CH[s.who].hello); if (s.step === 'drop') this.setState({ landed: true }); }
+    else if (s.mode === 'irr' && this.f >= 12) this.setMode('idle');
+    else if (s.mode === 'freak' && this.f >= 18) { this.setMode('idle', 'noted. working faster forever.'); }
+    else if (s.mode === 'scared' && s.step !== 'perm' && !s.armed && this.f >= 12) this.setMode('idle');
+    this.paint();
+  }
+  paint() {
+    if (!this.S || !this.cvs || !this.state.petVisible) return;
+    const ctx = this.cvs.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    const { who, mode } = this.state;
+    if (mode === 'idle') this.S.drawIdle(ctx, who, this.f % 16 === 15, 2);
+    else if (mode === 'land') this.S.drawFrame(ctx, who, 'land', Math.min(5, this.f), 2);
+    else this.S.drawFrame(ctx, who, mode, this.f % 6, 2);
+  }
+  key = (e) => {
+    if (this.state.step === 'boot') { this.bootNext(); return; }
+    if (this.state.step === 'spar' && (e.key === 'w' || e.key === 'W') && !this.state.armed) {
+      this.setState({ armed: true, tasks: { ...this.state.tasks, weapon: true } });
+      this.setMode('scared', 'a WHIP?? okay okay!!');
+    }
+  };
+  bootNext = () => {
+    if (this.state.step !== 'boot') return;
+    this.setState({ step: 'drop', petVisible: true });
+    this.setMode('land', 'incoming…');
+  };
+  toCast = () => this.setState({ step: 'cast' });
+  toPerms = () => { this.setState({ step: 'perm', permIdx: 0 }); this.setMode(this.PERMS[0].react); };
+  toSpar = () => { this.setState({ step: 'spar' }); this.setMode('idle', 'okay. training time. try to poke me.'); };
+  toDone = () => {
+    this.setState({ step: 'done', armed: false });
+    this.setMode('idle', 'see you in the menu bar.');
+    clearTimeout(this.openT);
+    this.openT = setTimeout(() => { window.location.href = this.chatHref; }, 5000);
+  };
+  restart = () => { clearTimeout(this.openT); this.setState({ step: 'boot', petVisible: false, landed: false, permIdx: 0, perms: [null, null, null, null], tasks: { poke: false, weapon: false, strike: false, drag: false }, armed: false, toast: false }); };
+  permAsk = () => {
+    const p = this.PERMS[this.state.permIdx];
+    if (p.os) this.setState({ osDialog: true });
+    else this.permResolve(true);
+  };
+  permSkip = () => this.permResolve(false);
+  osAllow = () => { this.setState({ osDialog: false }); this.permResolve(true); };
+  osDeny = () => { this.setState({ osDialog: false }); this.permResolve(false); };
+  permResolve(granted) {
+    const i = this.state.permIdx, perms = [...this.state.perms];
+    perms[i] = granted;
+    if (granted && i === 1) { this.setState({ toast: true }); setTimeout(() => this.setState({ toast: false }), 2600); }
+    if (granted && i === 2) this.say('…I signed it. under duress.');
+    if (granted && i === 3) this.say('linked. Claude can boss me around now too.');
+    if (!granted) this.say('fair. that one greys out.');
+    if (i < 3) {
+      this.setState({ perms, permIdx: i + 1 });
+      this.setMode(this.PERMS[i + 1].react);
+    } else {
+      this.setState({ perms });
+      this.toSpar();
+    }
+  }
+  petClick = (e) => {
+    e.stopPropagation();
+    if (this.moved) { this.moved = false; return; }
+    const s = this.state;
+    if (s.step === 'spar' && s.armed) {
+      this.setState({ whack: true, armed: false, tasks: { ...s.tasks, strike: true } });
+      setTimeout(() => this.setState({ whack: false }), 500);
+      this.setMode('freak', 'AAAH OKAY OKAY OKAY');
+      return;
+    }
+    const now = Date.now();
+    this.pokes = this.pokes.filter(t => now - t < 1300); this.pokes.push(now);
+    if (this.pokes.length >= 2) {
+      this.setMode('irr', 'HEY. personal space.');
+      if (s.step === 'spar' && !s.tasks.poke) this.setState({ tasks: { ...s.tasks, poke: true } });
+    }
+  };
+  petDown = (e) => {
+    if (e.button !== 0) return;
+    this.startX = e.clientX; this.startY = e.clientY;
+    this.offX = e.clientX - this.state.px; this.offY = e.clientY - this.state.py;
+    this.moved = false;
+    document.addEventListener('mousemove', this.mm);
+    document.addEventListener('mouseup', this.mu);
+    e.preventDefault();
+  };
+  mm = (e) => {
+    if (!this.moved && Math.abs(e.clientX - this.startX) + Math.abs(e.clientY - this.startY) < 6) return;
+    if (!this.moved) { this.moved = true; this.setState({ dragging: true }); this.setMode('held', 'ow ow ow'); }
+    this.setState({ px: Math.max(0, Math.min(window.innerWidth - 120, e.clientX - this.offX)), py: Math.max(26, Math.min(window.innerHeight - 120, e.clientY - this.offY)) });
+  };
+  mu = () => {
+    document.removeEventListener('mousemove', this.mm);
+    document.removeEventListener('mouseup', this.mu);
+    if (this.moved) {
+      this.setState({ dragging: false });
+      this.setMode(this.state.armed ? 'scared' : 'idle', 'ow. RUDE. …but fine, I live here now.');
+      if (this.state.step === 'spar' && !this.state.tasks.drag) this.setState({ tasks: { ...this.state.tasks, drag: true } });
+      setTimeout(() => { this.moved = false; }, 120);
+    }
+  };
+  renderVals() {
+    const s = this.state;
+    const p = this.PERMS[s.permIdx];
+    const steps = ['boot', 'drop', 'cast', 'perm', 'spar', 'done'];
+    const T = [
+      { k: 'poke', label: 'Poke me twice (irritation)' },
+      { k: 'weapon', label: 'Press W (arm the whip)' },
+      { k: 'strike', label: 'Click me while armed (strike)' },
+      { k: 'drag', label: 'Drag me somewhere I look employed' }
+    ];
+    if (!this.cfCache) this.cfCache = Array.from({ length: 26 }, (_, i) => ({ x: (3 + (i * 37) % 94) + '%', c: ['#E8734A', '#F2C464', '#6FA8DC', '#E8638C', '#9CE8A0'][i % 5], d: (2.2 + (i % 5) * 0.5) + 's', delay: ((i % 7) * 0.25) + 's' }));
+    return {
+      cRef: this.cRef, pvRef: this.pvRef,
+      bootNext: this.bootNext, toCast: this.toCast, toPerms: this.toPerms, toDone: this.toDone, restart: this.restart,
+      permAsk: this.permAsk, permSkip: this.permSkip, osAllow: this.osAllow, osDeny: this.osDeny,
+      petDown: this.petDown, petClick: this.petClick,
+      stepBoot: s.step === 'boot', stepDrop: s.step === 'drop', stepCast: s.step === 'cast', stepPerm: s.step === 'perm', stepSpar: s.step === 'spar', stepDone: s.step === 'done',
+      petVisible: s.petVisible, landed: s.landed, osDialog: s.osDialog, toast: s.toast, whack: s.whack,
+      trayVisible: s.step === 'done',
+      showTarget: s.step === 'drop' && !s.landed,
+      targetX: (s.px - 6) + 'px', targetY: (s.py + 108) + 'px',
+      petX: s.px + 'px', petY: s.py + 'px',
+      petCursor: s.dragging ? 'grabbing' : (s.armed ? 'crosshair' : 'grab'),
+      bubble: s.bubble, hasBubble: !!s.bubble,
+      permTitle: p.title, permWhy: p.why, permSnippet: p.snippet, permCount: (s.permIdx + 1) + '/4',
+      osTitle: p.os ? p.os.t : '', osBody: p.os ? p.os.b : '',
+      permTicks: this.PERMS.map((q, i) => ({ t: s.perms[i] === true ? '✓ granted' : s.perms[i] === false ? '– skipped' : '· pending', col: s.perms[i] === true ? '#4E8A4E' : s.perms[i] === false ? '#8A8371' : '#B8A98C' })),
+      tasks: T.map(t => ({ label: t.label, mark: s.tasks[t.k] ? '▣' : '▢', col: s.tasks[t.k] ? '#4E8A4E' : '#B8552F' })),
+      sparDone: T.every(t => s.tasks[t.k]),
+      confetti: s.step === 'done' ? this.cfCache : [],
+      dots: steps.map(st => ({ c: st === s.step ? '#F2C464' : '#57503E' })),
+      chars: ['suit', 'thot', 'nerd', 'cat', 'dog', 'desi'].map(k => ({ key: k, name: this.CH[k].name, desc: this.CH[k].desc, stat: this.CH[k].stat, bc: s.who === k ? '#E8734A' : '#2A2117', pick: () => { this.setState({ who: k }); this.setMode('land', 'wardrobe change!'); } }))
+    };
+  }
+}
+</script>
+</body>
+</html>
