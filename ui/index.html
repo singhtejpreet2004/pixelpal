@@ -10,7 +10,25 @@
          companion is headroom for speech bubbles and hover buttons. -->
     <div id="stage">
       <div id="bubble"></div>
-      <canvas id="companion" width="128" height="128"></canvas>
+      <!-- Hover buttons and the sprite share a hover region: the reported
+           hit-rect covers both, or the buttons would be click-through. -->
+      <div id="hotzone">
+        <div id="tools" aria-hidden="true">
+          <button class="tool" data-console="characters" title="Change character">
+            <canvas width="32" height="32" data-icon="swap"></canvas>
+          </button>
+          <button class="tool" data-console="weapons" title="Select weapon">
+            <canvas width="32" height="32" data-icon="weapon"></canvas>
+          </button>
+          <button class="tool" data-console="info" title="System info">
+            <canvas width="32" height="32" data-icon="info"></canvas>
+          </button>
+        </div>
+        <canvas id="companion" width="128" height="128"></canvas>
+      </div>
+      <canvas id="armed" width="64" height="64" title="Armed — click the companion to strike"></canvas>
+      <canvas id="lash" width="128" height="128"></canvas>
+      <div id="whack">WHACK!</div>
     </div>
     <script type="module" src="./main.js"></script>
   </body>

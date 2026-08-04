@@ -260,3 +260,57 @@ position and Claude can read it.
 file. Same reasoning as using hooks over log-parsing: the CLI owns that file's
 shape. A GUI app's PATH does not include the usual shell locations, so the
 `claude` binary is located by checking the known install paths directly.
+
+## M5 — weapons (part 1: consoles, strike, injection)
+
+### The consoles are their own window
+
+The character console needs far more room than the pet's 240×220 overlay, and a
+real window can take focus and keyboard input without the overlay giving up the
+click-through behaviour that stops it eating clicks. One reusable window is
+re-pointed at each console kind and parked beside the pet, preferring the left
+because the pet usually lives near a screen edge.
+
+Opening the info console *peeks* at the status rather than taking it: the poke
+and strike counters are Claude's to consume via `get_companion_status`, and
+merely looking at them must not quietly eat them.
+
+### Hover buttons grow the hit-rect
+
+The tool row sits above the sprite, outside its silhouette — so while it is
+visible the reported hit-rect is the union of sprite, tools and armed chip.
+Shrinking back when the cursor leaves is what lets the window become
+click-through again.
+
+### The injector is written to be read
+
+It types into the user's terminal, so reviewers will look there first (HANDOFF's
+open-source note). Hence: AppleScript `keystroke` rather than a page of CGEvent
+calls, `tmux send-keys -l` so nothing in the prompt is interpreted as a key
+name, and a cascade that degrades to the clipboard rather than failing silently.
+
+tmux is preferred because it is the one path that identifies the target with
+certainty — a named pane running `claude`, found by checking
+`pane_current_command` and then walking each pane's process tree, since `claude`
+is often a node process whose command name does not say so.
+
+`kill_claude_session` (THE GUN) deliberately supports **only** the tmux path.
+Without tmux we decline rather than guess at a `claude` process and risk killing
+the wrong session; the MCP `kill_session` tool covers that case properly, because
+there the session is the server's own parent. It also sends Ctrl-C twice — how
+you stop Claude Code from the keyboard — rather than SIGKILLing the CLI out from
+under itself.
+
+### Consent is separate from preference
+
+`injection_enabled` is a settings toggle. `injection_confirmed` is informed
+consent, asked once before PixelPal ever types anything anywhere; the strike
+still lands visually while it waits. THE GUN is different again: it confirms
+*every single time*, because "you have already agreed once" is not a good reason
+to end someone's session.
+
+### Weapon prompts stay in one place
+
+`strike` takes the prompt text from the frontend rather than keeping a copy in
+Rust, so `ui/characters.js` remains the only place the companion's words live.
+Rust decides only whether it may type, and how.

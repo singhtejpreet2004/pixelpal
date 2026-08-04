@@ -24,6 +24,76 @@ body {
   height: 100%;
 }
 
+#hotzone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Tall enough to hold the tool row above the sprite. */
+  height: calc(var(--sprite-size) + var(--sprite-bottom) + 40px);
+}
+
+/* Hover buttons — Design Guide §03: 30x30, border 2px, hard shadow 2px 2px 0. */
+#tools {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sprite-bottom) + var(--sprite-size) - 12px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 100ms ease-out;
+}
+
+#hotzone.hovered #tools {
+  opacity: 1;
+  visibility: visible;
+}
+
+.tool {
+  width: 30px;
+  height: 30px;
+  padding: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #efe6d8;
+  border: 2px solid #2a2117;
+  box-shadow: 2px 2px 0 rgba(42, 33, 23, 0.45);
+  cursor: pointer;
+}
+
+.tool:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(42, 33, 23, 0.45);
+}
+
+.tool canvas {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+/* The armed-weapon chip, beside the pet's feet. */
+#armed {
+  position: absolute;
+  left: 6px;
+  bottom: calc(var(--sprite-bottom) + 2px);
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  background: #efe6d8;
+  border: 2px solid #2a2117;
+  box-shadow: 2px 2px 0 rgba(42, 33, 23, 0.45);
+  image-rendering: pixelated;
+  display: none;
+}
+
+#armed.visible {
+  display: block;
+}
+
 #companion {
   position: absolute;
   left: 50%;
@@ -42,11 +112,17 @@ body {
   cursor: grabbing;
 }
 
+/* Armed: the cursor becomes a crosshair over the companion (HANDOVER §5). */
+#companion.armed {
+  cursor: crosshair;
+}
+
 /* Speech bubble — Design Guide §03: dark pill, centred above the head. */
 #bubble {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--sprite-bottom) + var(--sprite-size) - 6px);
+  /* Above the tool row, so a bubble and the hover buttons never collide. */
+  bottom: calc(var(--sprite-bottom) + var(--sprite-size) + 24px);
   transform: translateX(-50%);
   max-width: 220px;
   padding: 4px 9px;
@@ -68,4 +144,47 @@ body {
 #bubble.visible {
   opacity: 1;
   visibility: visible;
+}
+
+/* Whip-crack physics, 6 frames at 75 ms (Design Guide motion table). */
+#lash {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sprite-bottom) + 20px);
+  width: 128px;
+  height: 128px;
+  transform: translateX(-50%);
+  image-rendering: pixelated;
+  pointer-events: none;
+  display: none;
+}
+
+#lash.visible {
+  display: block;
+}
+
+/* The impact word. 520 ms, matching the strike overlay in the motion table. */
+#whack {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sprite-bottom) + var(--sprite-size) / 2);
+  transform: translateX(-50%) rotate(-8deg);
+  color: #e8734a;
+  -webkit-text-stroke: 3px #2a2117;
+  paint-order: stroke fill;
+  font: 700 24px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 1px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#whack.visible {
+  animation: whack 520ms ease-out;
+}
+
+@keyframes whack {
+  0% { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(0.6); }
+  25% { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1.15); }
+  70% { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1); }
 }

@@ -5,6 +5,8 @@
 import { Companion, TICK_MS } from './companion.js';
 import { Bubble } from './bubble.js';
 import { CompanionMachine } from './machine.js';
+import { drawIcon, drawWeapon, drawWhipLash } from './sprites.js';
+import { EFFORTS, WEAPONS, WEAPON_KEYS } from './characters.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -24,6 +26,20 @@ const EVENT_MCP = 'pixelpal://mcp';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
+const hotzone = document.getElementById('hotzone');
+const toolsElement = document.getElementById('tools');
+const armedChip = document.getElementById('armed');
+const lashCanvas = document.getElementById('lash');
+const whackElement = document.getElementById('whack');
+
+/** Whip crack: 6 frames at 75 ms (Design Guide motion table). */
+const LASH_FRAME_MS = 75;
+const LASH_FRAMES = 6;
+const WHACK_MS = 520;
+/** Effort levels the gun and the nerf re-roll between. */
+let effort = 'high';
+/** Quick-draw remembers what you last reached for. */
+let lastWeapon = 'whip';
 
 /** @type {Companion} */
 let companion;
@@ -35,6 +51,31 @@ let lastHitRect = null;
 let soundMuted = false;
 /** Last mood pushed to Rust, so get_companion_status can answer truthfully. */
 let lastReported = null;
+/** True while the cursor is over the sprite or its tool row. */
+let hovering = false;
+
+/** Paints the pixel icons into the hover buttons once, at boot. */
+function paintTools() {
+  for (const canvasEl of toolsElement.querySelectorAll('canvas')) {
+    drawIcon(canvasEl.getContext('2d'), canvasEl.dataset.icon, 2);
+  }
+}
+
+/** Shows or hides the armed-weapon chip and the crosshair cursor. */
+function renderArmed(weapon) {
+  canvas.classList.toggle('armed', Boolean(weapon));
+  armedChip.classList.toggle('visible', Boolean(weapon));
+  if (!weapon) return;
+  const ctx = armedChip.getContext('2d');
+  ctx.clearRect(0, 0, armedChip.width, armedChip.height);
+  drawWeapon(ctx, weapon, 2);
+}
+
+function setHovering(next) {
+  if (hovering === next) return;
+  hovering = next;
+  hotzone.classList.toggle('hovered', next);
+}
 
 /** The mode machine lives here, but MCP asks Rust — so keep Rust informed. */
 function reportMood() {
@@ -54,12 +95,30 @@ function currentHitRect() {
   const rect = canvas.getBoundingClientRect();
   const scaleX = rect.width / canvas.width;
   const scaleY = rect.height / canvas.height;
-  return {
-    x: rect.left + bounds.x * scaleX,
-    y: rect.top + bounds.y * scaleY,
-    width: bounds.width * scaleX,
-    height: bounds.height * scaleY,
+  const sprite = {
+    left: rect.left + bounds.x * scaleX,
+    top: rect.top + bounds.y * scaleY,
+    right: rect.left + (bounds.x + bounds.width) * scaleX,
+    bottom: rect.top + (bounds.y + bounds.height) * scaleY,
   };
+
+  // While the tools are up they must be clickable, so the interactive region
+  // grows to cover them. Shrinking back is what lets the cursor leave.
+  const boxes = [sprite];
+  if (hovering) {
+    const tools = toolsElement.getBoundingClientRect();
+    boxes.push({ left: tools.left, top: tools.top, right: tools.right, bottom: tools.bottom });
+  }
+  if (machine?.armed) {
+    const chip = armedChip.getBoundingClientRect();
+    boxes.push({ left: chip.left, top: chip.top, right: chip.right, bottom: chip.bottom });
+  }
+
+  const left = Math.min(...boxes.map((b) => b.left));
+  const top = Math.min(...boxes.map((b) => b.top));
+  const right = Math.max(...boxes.map((b) => b.right));
+  const bottom = Math.max(...boxes.map((b) => b.bottom));
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 function changedEnough(a, b) {
@@ -137,8 +196,14 @@ function onPointerUp(event) {
   invoke('set_drag', { active: false }).catch(reportError);
   if (!dragging) {
     // A poke on an armed companion is a strike; Claude can ask about both.
-    const struck = machine.poke();
-    invoke(struck ? 'note_strike' : 'note_poke').catch(reportError);
+    if (machine.poke()) {
+      const weapon = machine.strike();
+      if (weapon === 'whip') playLash();
+      playWhack();
+      applyStrike(weapon).catch(reportError);
+    } else {
+      invoke('note_poke').catch(reportError);
+    }
     return;
   }
   dragging = false;
@@ -159,6 +224,92 @@ function reportError(err) {
   console.error('[pixelpal]', err);
 }
 
+// ---------- the strike ----------
+
+/** Plays the whip's 6-frame lash, or nothing for the other weapons. */
+function playLash() {
+  let frame = 0;
+  lashCanvas.classList.add('visible');
+  const ctx = lashCanvas.getContext('2d');
+  const timer = setInterval(() => {
+    ctx.clearRect(0, 0, lashCanvas.width, lashCanvas.height);
+    if (frame >= LASH_FRAMES) {
+      clearInterval(timer);
+      lashCanvas.classList.remove('visible');
+      return;
+    }
+    drawWhipLash(ctx, frame, 4);
+    frame += 1;
+  }, LASH_FRAME_MS);
+}
+
+function playWhack() {
+  whackElement.classList.remove('visible');
+  // Reflow, so re-striking inside 520 ms restarts the animation.
+  void whackElement.offsetWidth;
+  whackElement.classList.add('visible');
+  setTimeout(() => whackElement.classList.remove('visible'), WHACK_MS);
+}
+
+/** Picks a level that is not the current one, so the dial visibly moves. */
+function rerollEffort() {
+  const options = EFFORTS.filter((level) => level !== effort);
+  effort = options[Math.floor(Math.random() * options.length)];
+  invoke('set_effort_level', { level: effort }).catch(reportError);
+  machine.say(`⚡ EFFORT LEVEL → ${effort.toUpperCase()}`);
+  return effort;
+}
+
+/**
+ * Runs a landed strike's consequence.
+ *
+ * Melee types the weapon's prompt into the live session. THE GUN rolls 50/50
+ * between ending the session and re-rolling effort; THE NERF always re-rolls.
+ */
+async function applyStrike(weapon) {
+  invoke('note_strike').catch(reportError);
+
+  if (weapon === 'nerf') {
+    rerollEffort();
+    return;
+  }
+
+  if (weapon === 'gun') {
+    if (Math.random() < 0.5) {
+      // Destructive: always confirmed, every time, not just the first.
+      const ok = await confirmKill();
+      if (!ok) {
+        machine.say('…lucky.');
+        return;
+      }
+      invoke('strike_kill_session')
+        .then(() => machine.say('⚠ SESSION TERMINATED'))
+        .catch((err) => machine.say(String(err).slice(0, 60)));
+    } else {
+      machine.say('MISSED me. hit the effort dial.');
+      setTimeout(rerollEffort, 900);
+    }
+    return;
+  }
+
+  const prompt = WEAPONS[weapon]?.prompt;
+  if (!prompt) return;
+  invoke('strike', { prompt })
+    .then((how) => console.info('[pixelpal] strike:', how))
+    .catch(reportError);
+}
+
+/** THE GUN really kills your session, so it asks every single time. */
+async function confirmKill() {
+  const { confirm } = window.__TAURI__.dialog;
+  return confirm('A hit ends your running Claude Code session. Really shoot?', {
+    title: 'THE GUN',
+    kind: 'warning',
+    okLabel: 'Shoot',
+    cancelLabel: 'Cancel',
+  });
+}
+
 // ---------- boot ----------
 
 async function boot() {
@@ -166,7 +317,11 @@ async function boot() {
   soundMuted = state.sound_muted ?? false;
 
   companion = new Companion(canvas, state.character);
-  machine = new CompanionMachine({ companion, bubble: new Bubble(bubbleElement) });
+  machine = new CompanionMachine({
+    companion,
+    bubble: new Bubble(bubbleElement),
+    onArmedChange: renderArmed,
+  });
   // Every launch is a parachute drop (HANDOVER §3: land plays once on app open).
   machine.setMode('land');
   companion.paint();
@@ -177,6 +332,18 @@ async function boot() {
     reportHitRect();
     reportMood();
   }, TICK_MS);
+
+  paintTools();
+
+  hotzone.addEventListener('pointerenter', () => setHovering(true));
+  hotzone.addEventListener('pointerleave', () => {
+    if (!dragging) setHovering(false);
+  });
+  for (const button of toolsElement.querySelectorAll('.tool')) {
+    button.addEventListener('click', () => {
+      invoke('open_console', { kind: button.dataset.console }).catch(reportError);
+    });
+  }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
@@ -195,6 +362,19 @@ async function boot() {
   // The WebView's own context menu has no place on a desktop pet. Quitting
   // lives in the tray now, so right-clicking the pet does nothing at all.
   document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  // W quick-draws the last weapon, then cycles. This only fires while the
+  // overlay has key focus; the system-wide tap needs Input Monitoring and is
+  // wired separately.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'w' && event.key !== 'W') return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const next = machine.armed
+      ? WEAPON_KEYS[(WEAPON_KEYS.indexOf(machine.armed) + 1) % WEAPON_KEYS.length]
+      : lastWeapon;
+    lastWeapon = next;
+    machine.arm(next);
+  });
 }
 
 boot().catch(reportError);

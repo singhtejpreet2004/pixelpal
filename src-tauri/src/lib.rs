@@ -5,7 +5,9 @@
 //! window, click-through hit-testing, drag-to-move, and position persistence.
 
 mod bus;
+mod console;
 mod hooks;
+mod injector;
 mod mcp;
 mod overlay;
 mod state;
@@ -13,6 +15,7 @@ mod status;
 mod tray;
 
 use overlay::{HitRect, Interaction};
+use console::ConsoleState;
 use status::Status;
 use state::{PersistedState, Position};
 
@@ -106,6 +109,76 @@ fn note_strike(status: tauri::State<'_, Status>) {
     status.note_strike();
 }
 
+/// Types a weapon's prompt into the live Claude Code session.
+///
+/// The prompt text comes from the frontend so `ui/characters.js` stays the one
+/// place the companion's words live. Rust only decides whether it is allowed to
+/// type, and how.
+#[tauri::command]
+fn strike(app: tauri::AppHandle, prompt: String) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    let (enabled, confirmed) = {
+        let guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+        (guard.injection_enabled, guard.injection_confirmed)
+    };
+
+    if !enabled {
+        return Ok("prompt injection is switched off".to_string());
+    }
+    if !confirmed {
+        // Asks before PixelPal ever types into a terminal for the first time.
+        // The strike still lands visually; only the typing waits for consent.
+        confirm_injection(app);
+        return Ok("waiting for you to allow prompt injection".to_string());
+    }
+
+    injector::inject(&prompt).map(|delivery| delivery.describe().to_string())
+}
+
+/// THE GUN, on a hit. Destructive, and only ever reached after the frontend has
+/// confirmed with the user.
+#[tauri::command]
+fn strike_kill_session() -> Result<String, String> {
+    injector::kill_claude_session().map(|()| "session terminated".to_string())
+}
+
+#[tauri::command]
+fn set_effort_level(status: tauri::State<'_, Status>, level: String) {
+    status.set_effort(level);
+}
+
+#[tauri::command]
+fn injection_settings(app: tauri::AppHandle) -> Result<(bool, bool), String> {
+    let state = app.state::<AppState>();
+    let guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+    Ok((guard.injection_enabled, guard.injection_confirmed))
+}
+
+/// First-strike consent. Separate from the settings toggle: the toggle is a
+/// preference, this is informed consent for a thing that types on your keyboard.
+fn confirm_injection(app: tauri::AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    app.clone()
+        .dialog()
+        .message(
+            "Hitting the companion types a prompt into your live Claude Code session — \
+             it will try tmux first, then synthesise keystrokes into the frontmost terminal, \
+             and fall back to copying the text for you to paste.\n\nAllow PixelPal to do this?",
+        )
+        .title("Let the whip type for you?")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom("Allow".into(), "Not now".into()))
+        .show(move |allowed| {
+            let state = app.state::<AppState>();
+            let Ok(mut guard) = state.0.lock() else { return };
+            guard.injection_confirmed = allowed;
+            guard.injection_enabled = allowed;
+            if let Err(err) = guard.save() {
+                eprintln!("[pixelpal] could not persist injection consent: {err}");
+            }
+        });
+}
+
 pub fn run() {
     let persisted = PersistedState::load();
 
@@ -132,6 +205,7 @@ pub fn run() {
         .manage(AppState(Mutex::new(persisted)))
         .manage(Interaction::default())
         .manage(Status::default())
+        .manage(ConsoleState::default())
         .invoke_handler(tauri::generate_handler![
             load_overlay_state,
             move_overlay,
@@ -146,6 +220,15 @@ pub fn run() {
             report_mood,
             note_poke,
             note_strike,
+            console::console_state,
+            console::open_console,
+            console::close_console,
+            console::arm_weapon,
+            console::choose_character,
+            strike,
+            strike_kill_session,
+            set_effort_level,
+            injection_settings,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.
@@ -167,9 +250,7 @@ pub fn run() {
             let saved = app.state::<AppState>().0.lock().ok().and_then(|s| s.position);
             place_window(&window, saved);
 
-            if let Ok(guard) = app.state::<AppState>().0.lock() {
-                app.state::<Status>().set_character(guard.character.clone());
-            }
+            console::sync_character(app.handle());
 
             tray::build(app.handle())?;
             bus::spawn(app.handle().clone());

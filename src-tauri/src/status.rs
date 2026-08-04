@@ -73,6 +73,13 @@ impl Status {
         }
     }
 
+    /// Reads the status without touching the counters — for anything that is
+    /// merely *looking* (the info console), as opposed to Claude consuming the
+    /// deltas via `get_companion_status`.
+    pub fn peek(&self) -> CompanionStatus {
+        self.0.lock().map(|guard| guard.clone()).unwrap_or_else(|_| Self::default().peek())
+    }
+
     /// Snapshots the status and resets the "since you last asked" counters.
     pub fn take(&self) -> CompanionStatus {
         let Ok(mut guard) = self.0.lock() else {

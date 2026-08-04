@@ -23,6 +23,22 @@
         "skipTaskbar": true,
         "focus": false,
         "dragDropEnabled": false
+      },
+      {
+        "label": "console",
+        "title": "PixelPal Console",
+        "url": "console.html",
+        "width": 340,
+        "height": 420,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -31,7 +47,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "category": "DeveloperTool",
     "copyright": "MIT licensed",
     "shortDescription": "A pixel companion for your Claude Code sessions.",

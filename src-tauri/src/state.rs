@@ -32,6 +32,12 @@ pub struct PersistedState {
     pub character: String,
     pub position: Option<Position>,
     pub sound_muted: bool,
+    /// The whip actually types into your session. On by default (it is the
+    /// whole joke), but always switchable off.
+    pub injection_enabled: bool,
+    /// Set once the user has agreed to the first strike. Until then, striking
+    /// asks before it types anything anywhere.
+    pub injection_confirmed: bool,
 }
 
 impl Default for PersistedState {
@@ -40,6 +46,8 @@ impl Default for PersistedState {
             character: DEFAULT_CHARACTER.to_string(),
             position: None,
             sound_muted: false,
+            injection_enabled: true,
+            injection_confirmed: false,
         }
     }
 }

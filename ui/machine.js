@@ -41,6 +41,8 @@ const FIRST_BREAK_DELAY_MS = 14000;
 // read clearly at the 150 ms tick: long enough to register, short enough that
 // the pet is back to work before you look away.
 const CELEBRATE_MS = 2400;
+/** How long `freak` runs after a hit, before the pet composes itself. */
+const STRUCK_MS = 1500;
 const PANIC_MS = 1200;
 
 /** Moods `set_mood` accepts (HANDOFF §3b). */
@@ -322,6 +324,25 @@ export class CompanionMachine {
   celebrate(text) {
     this.busy = false;
     this.hold('dance', CELEBRATE_MS, text ?? "I'm done!");
+  }
+
+  /**
+   * The companion has been hit with an armed weapon.
+   *
+   * Returns the weapon so the caller can fire off the consequence — typing the
+   * prompt, rolling the gun, re-rolling effort. Arming resets its own disarm
+   * timer on a strike (HANDOVER §5).
+   *
+   * @returns {string|null} the weapon that landed
+   */
+  strike() {
+    const weapon = this.armed;
+    if (!weapon) return null;
+    this.lastAct = Date.now();
+    this.resetDisarmTimer();
+    const line = WEAPONS[weapon].hit;
+    this.hold('freak', STRUCK_MS, line || undefined);
+    return weapon;
   }
 
   /** Claude needs the user: permission prompt, or waiting on input. */
