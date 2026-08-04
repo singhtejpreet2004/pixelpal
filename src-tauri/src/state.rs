@@ -31,6 +31,7 @@ pub struct Position {
 pub struct PersistedState {
     pub character: String,
     pub position: Option<Position>,
+    pub sound_muted: bool,
 }
 
 impl Default for PersistedState {
@@ -38,6 +39,7 @@ impl Default for PersistedState {
         Self {
             character: DEFAULT_CHARACTER.to_string(),
             position: None,
+            sound_muted: false,
         }
     }
 }

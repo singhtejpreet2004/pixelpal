@@ -46,17 +46,21 @@ export class Companion {
     this.paint();
   }
 
+  /**
+   * Switches animation and restarts its frame counter. Deliberately does *not*
+   * paint: the state machine changes mode part-way through a tick and paints
+   * once at the end, so a mode set mid-tick shows frame 0 — matching the
+   * prototype's ordering exactly.
+   */
   setMode(mode) {
     if (mode === this.mode) return;
     this.mode = mode;
     this.frame = 0;
-    this.paint();
   }
 
-  /** Advances one master tick and repaints. */
-  tick() {
+  /** Advances one master tick. Painting is the caller's business. */
+  advance() {
     this.frame += 1;
-    this.paint();
   }
 
   paint() {

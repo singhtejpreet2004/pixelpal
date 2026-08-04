@@ -1,21 +1,36 @@
-// Overlay entry point: boots the sprite runtime, keeps the Rust side informed
-// of the sprite's hit-rect, and implements drag-to-move.
+// Overlay entry point: boots the sprite runtime and its mode machine, keeps the
+// Rust side informed of the sprite's hit-rect, implements drag-to-move, and
+// relays tray commands into the companion.
 
 import { Companion, TICK_MS } from './companion.js';
+import { Bubble } from './bubble.js';
+import { CompanionMachine } from './machine.js';
 
 const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
 
 /** Pointer travel before a click becomes a drag (matches the demo). */
 const DRAG_THRESHOLD_PX = 6;
 /** Don't re-send a hit-rect that moved by less than this. */
 const HIT_RECT_EPSILON = 0.5;
+/** A click landing this soon after a drag is part of the drag, not a poke. */
+const CLICK_SUPPRESS_MS = 150;
+
+const EVENT_CHARACTER = 'pixelpal://character';
+const EVENT_ARM = 'pixelpal://arm';
+const EVENT_MUTE = 'pixelpal://mute';
 
 const canvas = document.getElementById('companion');
+const bubbleElement = document.getElementById('bubble');
 
 /** @type {Companion} */
 let companion;
+/** @type {CompanionMachine} */
+let machine;
 /** Last hit-rect pushed to Rust, so we only send real changes. */
 let lastHitRect = null;
+/** M6 owns playback; M2 only has to remember the setting. */
+let soundMuted = false;
 
 /**
  * The sprite's opaque box in window coordinates (CSS px from the window's
@@ -59,6 +74,7 @@ let dragging = false;
 let pendingMove = null;
 let moveScheduled = false;
 let lastWindowPos = null;
+let dragEndedAt = 0;
 
 function flushMove() {
   moveScheduled = false;
@@ -84,6 +100,7 @@ function onPointerDown(event) {
   // the window's position and needs no round-trip to Rust.
   grab = { x: event.clientX, y: event.clientY, screenX: event.screenX, screenY: event.screenY };
   dragging = false;
+  machine.wake();
   invoke('set_drag', { active: true }).catch(reportError);
   event.preventDefault();
 }
@@ -95,6 +112,7 @@ function onPointerMove(event) {
     if (travelled < DRAG_THRESHOLD_PX) return;
     dragging = true;
     canvas.classList.add('dragging');
+    machine.beginHold();
   }
   queueMove(event.screenX - grab.x, event.screenY - grab.y);
 }
@@ -104,11 +122,22 @@ function onPointerUp(event) {
   if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   grab = null;
   invoke('set_drag', { active: false }).catch(reportError);
-  if (!dragging) return;
+  if (!dragging) {
+    machine.poke();
+    return;
+  }
   dragging = false;
+  dragEndedAt = Date.now();
   canvas.classList.remove('dragging');
+  machine.endHold();
   flushMove();
   if (lastWindowPos) invoke('save_position', lastWindowPos).catch(reportError);
+}
+
+function onClick() {
+  // Pointer-up already handled the poke; this only guards the stray click that
+  // WebKit synthesises at the end of a drag.
+  if (Date.now() - dragEndedAt < CLICK_SUPPRESS_MS) return;
 }
 
 function reportError(err) {
@@ -119,13 +148,17 @@ function reportError(err) {
 
 async function boot() {
   const [state, debug] = await Promise.all([invoke('load_overlay_state'), invoke('is_debug')]);
+  soundMuted = state.sound_muted ?? false;
 
   companion = new Companion(canvas, state.character);
+  machine = new CompanionMachine({ companion, bubble: new Bubble(bubbleElement) });
+  // Every launch is a parachute drop (HANDOVER §3: land plays once on app open).
+  machine.setMode('land');
   companion.paint();
   reportHitRect();
 
   setInterval(() => {
-    companion.tick();
+    machine.tick();
     reportHitRect();
   }, TICK_MS);
 
@@ -133,9 +166,16 @@ async function boot() {
   canvas.addEventListener('pointermove', onPointerMove);
   canvas.addEventListener('pointerup', onPointerUp);
   canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('click', onClick);
+
+  await listen(EVENT_CHARACTER, (event) => machine.switchTo(event.payload));
+  await listen(EVENT_ARM, (event) => machine.arm(event.payload));
+  await listen(EVENT_MUTE, (event) => {
+    soundMuted = event.payload;
+  });
 
   // The WebView's own context menu has no place on a desktop pet. In dev it is
-  // replaced by the only available quit (the tray menu arrives in M2).
+  // replaced by a quick quit; released builds quit from the tray.
   document.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     if (debug) invoke('quit_app').catch(reportError);

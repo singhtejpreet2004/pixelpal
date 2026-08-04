@@ -6,6 +6,7 @@
 
 mod overlay;
 mod state;
+mod tray;
 
 use overlay::{HitRect, Interaction};
 use state::{PersistedState, Position};
@@ -13,13 +14,14 @@ use state::{PersistedState, Position};
 use std::sync::Mutex;
 
 use tauri::{LogicalPosition, Manager, WebviewWindow};
+use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
 
-const OVERLAY_LABEL: &str = "overlay";
+pub const OVERLAY_LABEL: &str = "overlay";
 /// Gap from the screen edges when the pet has never been placed by the user.
 const DEFAULT_MARGIN: f64 = 48.0;
 
 /// The live, in-memory copy of what will be written to state.json.
-struct AppState(Mutex<PersistedState>);
+pub struct AppState(pub Mutex<PersistedState>);
 
 #[tauri::command]
 fn load_overlay_state(app_state: tauri::State<'_, AppState>) -> PersistedState {
@@ -70,7 +72,25 @@ fn is_debug() -> bool {
 pub fn run() {
     let persisted = PersistedState::load();
 
+    // ⌥⌘P summons or hides the pet from anywhere (HANDOFF §6).
+    let summon = Shortcut::new(Some(Modifiers::ALT | Modifiers::SUPER), Code::KeyP);
+
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcut(summon)
+                .expect("⌥⌘P is a valid shortcut")
+                .with_handler(move |app, shortcut, event| {
+                    if event.state() == ShortcutState::Pressed && shortcut == &summon {
+                        tray::toggle_overlay(app);
+                    }
+                })
+                .build(),
+        )
         .manage(AppState(Mutex::new(persisted)))
         .manage(Interaction::default())
         .invoke_handler(tauri::generate_handler![
@@ -102,6 +122,7 @@ pub fn run() {
             let saved = app.state::<AppState>().0.lock().ok().and_then(|s| s.position);
             place_window(&window, saved);
 
+            tray::build(app.handle())?;
             overlay::spawn_hit_test_loop(app.handle().clone(), OVERLAY_LABEL.to_string());
             Ok(())
         })

@@ -74,9 +74,69 @@ from inside the app. `is_debug` gates a right-click-to-quit affordance that
 disappears in release builds. The WebView's own context menu is suppressed
 either way; it has no place on a desktop pet.
 
-### Capabilities stay minimal
+### Capabilities stay minimal (M1)
 
 All window mutation goes through PixelPal's own commands rather than the JS
 window API, so the capability file needs `core:default` and nothing else. The
 frontend uses `withGlobalTauri` instead of `@tauri-apps/api` imports, which keeps
 the WebView bundler-free — `sprites.js` is dependency-free and stays that way.
+
+## M2 — state machine + menu bar
+
+### The machine owns *when*, the renderer owns *what*
+
+`companion.js` draws a frame for a given mode; `machine.js` decides the mode.
+Every timing in `machine.js` is a named constant carrying its spec value —
+`IRR_RECOVER_MS = 1800`, `BREAK_LENGTH_MS = 4800`, quips every 9-25 s — because
+those numbers *are* the character. `setMode()` deliberately does not paint: the
+machine changes mode part-way through a tick and paints once at the end, so a
+mode set mid-tick renders frame 0, matching the prototype's ordering exactly.
+
+`setBusy`/`clearBusy` already exist for the hook events M3 will deliver, and
+`noteKeystroke()` implements the keycap hop that M5's global key tap will drive.
+
+### Every launch is a parachute drop
+
+The prototype opens in `land`, and so does the overlay: the pet drops in, plays
+its 7 ticks, and says its character's hello. Relaunching PixelPal should feel
+like the pet arriving, not like a window appearing.
+
+### Rust holds menu labels; JS holds the voice
+
+`ui/characters.js` is the source of truth for everything the companion *says* —
+hellos, quips, break lines, weapon scare/hit lines — copied verbatim from the
+handover. `tray.rs` duplicates only what a menu label needs (display name, stat,
+level). Rust never speaks for the pet, so the two copies cannot drift in any way
+the user would hear.
+
+### The STRONG SUIT bar is generated from `lvl`
+
+HANDOVER §2 renders dog and desi's bars with `▎` and everyone else's with `▮`.
+Read literally that would give two characters a different glyph for the same
+five-of-five rating, which reads as a document artifact rather than intent — so
+the bar is generated as `▮ × lvl` + `▯ × (5 - lvl)`. This reproduces the table
+exactly for suit, thot, cat (`▮▮▮▮▮`) and nerd (`▮▮▮▮▯`).
+
+### Tray faces are embedded, not loaded
+
+`scripts/gen-icon.mjs --tray` crops a 22×22-cell window around each character's
+head and renders it at cell = 2, producing exactly the 44×44 physical pixels
+macOS wants for a 22 pt menu-bar icon — authored pixels at 1:1, never resampled.
+The six faces are `include_bytes!`'d into the binary so switching the tray icon
+cannot fail on a runtime path lookup. The crop uses a copy of sprites.js's
+unexported `HEADTOP` map, which is safe precisely because the sprite library is
+frozen by contract.
+
+### The tray menu is kept honest
+
+The menu is stored in Tauri state so changes made *outside* the menu can sync it:
+⌥⌘P re-ticks "Show PixelPal", and picking a character unticks its siblings. A
+checkbox that disagrees with the app is worse than no checkbox.
+
+### Weapons are armable in M2, not usable
+
+The tray's "Arm weapon" submenu drives the real arming path — `scared` loop, the
+per-weapon scare line, 5 s auto-disarm — because all of that is mode-machine
+behaviour that belongs to M2. The strike itself (prompt injection, the gun's
+50/50, effort re-rolls) is M5 and is deliberately absent: `poke()` returns
+`true` for "this was a strike" and does nothing else yet.

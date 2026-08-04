@@ -1,0 +1,251 @@
+//! The menu-bar presence: tray icon, menu, and the events it emits.
+//!
+//! PixelPal has no dock icon and no app menu, so the tray is the app's only
+//! chrome — everything the user can do to the pet without touching the pet
+//! itself lives here.
+//!
+//! The tray icon is the current character's pixel face. Faces are embedded at
+//! compile time (`include_bytes!`) rather than loaded from the resource
+//! directory, so icon switching cannot fail at runtime over a path lookup.
+
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, Wry};
+
+use crate::{AppState, OVERLAY_LABEL};
+
+/// Menu labels only. `ui/characters.js` remains the source of truth for the
+/// companion's voice (hellos, quips, break lines) — Rust never speaks for the
+/// pet, it only lists it.
+struct MenuCharacter {
+    key: &'static str,
+    name: &'static str,
+    stat: &'static str,
+    lvl: usize,
+}
+
+const STAT_MAX: usize = 5;
+
+const CHARACTERS: [MenuCharacter; 6] = [
+    MenuCharacter { key: "suit", name: "SUIT GUY", stat: "ass licking", lvl: 5 },
+    MenuCharacter { key: "thot", name: "THOT CHICK", stat: "aesthetics", lvl: 5 },
+    MenuCharacter { key: "nerd", name: "NERD", stat: "tech", lvl: 4 },
+    MenuCharacter { key: "cat", name: "CAT", stat: "ignorance", lvl: 5 },
+    MenuCharacter { key: "dog", name: "DOG", stat: "loyalty", lvl: 5 },
+    MenuCharacter { key: "desi", name: "DESI GIRL", stat: "drama", lvl: 5 },
+];
+
+/// W-key cycle order (HANDOVER §5).
+const WEAPONS: [(&str, &str); 5] = [
+    ("whip", "THE WHIP"),
+    ("bat", "THE BAT"),
+    ("slipper", "THE SLIPPER"),
+    ("gun", "THE GUN"),
+    ("nerf", "THE NERF"),
+];
+
+const TRAY_FACES: [(&str, &[u8]); 6] = [
+    ("suit", include_bytes!("../icons/tray/suit.png")),
+    ("thot", include_bytes!("../icons/tray/thot.png")),
+    ("nerd", include_bytes!("../icons/tray/nerd.png")),
+    ("cat", include_bytes!("../icons/tray/cat.png")),
+    ("dog", include_bytes!("../icons/tray/dog.png")),
+    ("desi", include_bytes!("../icons/tray/desi.png")),
+];
+
+/// The tray menu, kept so state changed from outside the menu — ⌥⌘P, or a
+/// character switch — can keep the menu's checkmarks honest. A checkbox that
+/// disagrees with the app is worse than no checkbox.
+struct TrayMenu(Menu<Wry>);
+
+/// Events the tray pushes to the overlay's WebView.
+pub const EVENT_CHARACTER: &str = "pixelpal://character";
+pub const EVENT_ARM: &str = "pixelpal://arm";
+pub const EVENT_MUTE: &str = "pixelpal://mute";
+
+/// "ass licking ▮▮▮▮▮" — the STRONG SUIT bar from the character-select console.
+fn stat_bar(character: &MenuCharacter) -> String {
+    let filled = "▮".repeat(character.lvl);
+    let empty = "▯".repeat(STAT_MAX.saturating_sub(character.lvl));
+    format!("{} · {}{}", character.stat, filled, empty)
+}
+
+pub fn face_for(character: &str) -> Option<Image<'static>> {
+    let bytes = TRAY_FACES.iter().find(|(key, _)| *key == character)?.1;
+    Image::from_bytes(bytes).ok()
+}
+
+pub fn build(app: &AppHandle) -> tauri::Result<()> {
+    let (character, muted) = {
+        let state = app.state::<AppState>();
+        let guard = state.0.lock().expect("state lock");
+        (guard.character.clone(), guard.sound_muted)
+    };
+
+    let show = CheckMenuItem::with_id(app, "show", "Show PixelPal", true, true, None::<&str>)?;
+
+    let character_items: Vec<CheckMenuItem<Wry>> = CHARACTERS
+        .iter()
+        .map(|entry| {
+            CheckMenuItem::with_id(
+                app,
+                format!("character:{}", entry.key),
+                format!("{}  —  {}", entry.name, stat_bar(entry)),
+                true,
+                entry.key == character,
+                None::<&str>,
+            )
+        })
+        .collect::<tauri::Result<_>>()?;
+    let character_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
+        character_items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let characters = Submenu::with_id_and_items(app, "characters", "Character", true, &character_refs)?;
+
+    let weapon_items: Vec<MenuItem<Wry>> = WEAPONS
+        .iter()
+        .map(|(key, label)| {
+            MenuItem::with_id(app, format!("arm:{key}"), *label, true, None::<&str>)
+        })
+        .collect::<tauri::Result<_>>()?;
+    let weapon_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
+        weapon_items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let weapons = Submenu::with_id_and_items(app, "weapons", "Arm weapon", true, &weapon_refs)?;
+
+    let mute = CheckMenuItem::with_id(app, "mute", "Mute sound", true, muted, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "Launch at login",
+        true,
+        is_autostart_enabled(app),
+        None::<&str>,
+    )?;
+    let quit = MenuItem::with_id(app, "quit", "Quit PixelPal", true, Some("Cmd+Q"))?;
+
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show,
+            &PredefinedMenuItem::separator(app)?,
+            &characters,
+            &weapons,
+            &PredefinedMenuItem::separator(app)?,
+            &mute,
+            &autostart,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+
+    let mut builder = TrayIconBuilder::with_id("pixelpal")
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .tooltip("PixelPal");
+    if let Some(icon) = face_for(&character) {
+        // Not a template image: the whole point is the character's colours.
+        builder = builder.icon(icon).icon_as_template(false);
+    }
+    builder.build(app)?;
+
+    app.manage(TrayMenu(menu));
+    app.on_menu_event(move |app, event| handle_menu_event(app, &event));
+    Ok(())
+}
+
+/// Ticks or unticks a top-level check item.
+fn set_checked(app: &AppHandle, id: &str, checked: bool) {
+    let Some(menu) = app.try_state::<TrayMenu>() else { return };
+    let Some(item) = menu.0.get(id) else { return };
+    if let Some(check) = item.as_check_menuitem() {
+        let _ = check.set_checked(checked);
+    }
+}
+
+/// Ticks exactly one item inside a submenu, unticking its siblings.
+fn set_checked_in_submenu(app: &AppHandle, submenu_id: &str, selected_id: &str, ids: &[String]) {
+    let Some(menu) = app.try_state::<TrayMenu>() else { return };
+    let Some(kind) = menu.0.get(submenu_id) else { return };
+    let Some(submenu) = kind.as_submenu() else { return };
+    for id in ids {
+        if let Some(check) = submenu.get(id.as_str()).and_then(|i| i.as_check_menuitem().cloned()) {
+            let _ = check.set_checked(id == selected_id);
+        }
+    }
+}
+
+fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
+    let id = event.id().as_ref();
+    match id {
+        "quit" => app.exit(0),
+        "show" => toggle_overlay(app),
+        "mute" => toggle_mute(app),
+        "autostart" => toggle_autostart(app),
+        _ => {
+            if let Some(character) = id.strip_prefix("character:") {
+                select_character(app, character);
+            } else if let Some(weapon) = id.strip_prefix("arm:") {
+                let _ = app.emit(EVENT_ARM, weapon);
+            }
+        }
+    }
+}
+
+/// ⌥⌘P and the "Show PixelPal" item share this.
+pub fn toggle_overlay(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else { return };
+    let visible = window.is_visible().unwrap_or(false);
+    let result = if visible { window.hide() } else { window.show() };
+    match result {
+        Ok(()) => set_checked(app, "show", !visible),
+        Err(err) => eprintln!("[pixelpal] could not toggle the overlay: {err}"),
+    }
+}
+
+fn select_character(app: &AppHandle, character: &str) {
+    {
+        let state = app.state::<AppState>();
+        let Ok(mut guard) = state.0.lock() else { return };
+        guard.character = character.to_string();
+        if let Err(err) = guard.save() {
+            eprintln!("[pixelpal] could not persist character: {err}");
+        }
+    }
+    if let (Some(tray), Some(icon)) = (app.tray_by_id("pixelpal"), face_for(character)) {
+        let _ = tray.set_icon(Some(icon));
+    }
+    let ids: Vec<String> = CHARACTERS.iter().map(|c| format!("character:{}", c.key)).collect();
+    set_checked_in_submenu(app, "characters", &format!("character:{character}"), &ids);
+    let _ = app.emit(EVENT_CHARACTER, character);
+}
+
+fn toggle_mute(app: &AppHandle) {
+    let muted = {
+        let state = app.state::<AppState>();
+        let Ok(mut guard) = state.0.lock() else { return };
+        guard.sound_muted = !guard.sound_muted;
+        if let Err(err) = guard.save() {
+            eprintln!("[pixelpal] could not persist mute: {err}");
+        }
+        guard.sound_muted
+    };
+    let _ = app.emit(EVENT_MUTE, muted);
+}
+
+fn is_autostart_enabled(app: &AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+fn toggle_autostart(app: &AppHandle) {
+    use tauri_plugin_autostart::ManagerExt;
+    let manager = app.autolaunch();
+    let result = if manager.is_enabled().unwrap_or(false) {
+        manager.disable()
+    } else {
+        manager.enable()
+    };
+    if let Err(err) = result {
+        eprintln!("[pixelpal] could not change launch-at-login: {err}");
+    }
+}
