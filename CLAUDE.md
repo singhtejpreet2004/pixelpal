@@ -4,15 +4,45 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repo builds **PixelPal**, a Tauri v2 macOS desktop-companion app: an always-on-top pixel pet that mirrors what Claude Code is doing in your terminal. Authoritative specs are `docs/HANDOFF-CLAUDE-CODE.md` (architecture), `docs/HANDOVER.md` (behavior), and `ui/sprites.js` (sprite library — use verbatim, never modify).
 
-## Current state of the repo
+## Commands
 
-This repo currently contains **only the design handover package** — no application code, no build system, no `package.json`, no Rust crate. There is nothing to build, lint, or test yet. The first implementation milestone (M1) has not been started.
+```bash
+pnpm install                 # once
+pnpm dev                     # tauri dev — runs the overlay (Ctrl+C in the terminal to stop)
+pnpm build                   # tauri build — .app + .dmg
+pnpm icon                    # regenerate app icons from ui/sprites.js
+cargo build   --manifest-path src-tauri/Cargo.toml
+cargo clippy  --manifest-path src-tauri/Cargo.toml --all-targets
+cargo test    --manifest-path src-tauri/Cargo.toml
+```
+
+The app is dock-less (`LSUIElement` + `ActivationPolicy::Accessory`), so in dev the
+only in-app quit is **right-click the pet** (debug builds only, see `is_debug`).
+The tray menu replaces this in M2.
+
+## Environment constraint — screen capture is blind (read before verifying UI)
+
+**Warp has not been restarted since Screen Recording + audio permissions were granted, so `screencapture` cannot see the PixelPal overlay window.** It captures the desktop and ordinary windows but silently omits the always-on-top overlay, which looks exactly like "the pet isn't rendering."
+
+Consequences until Tejpreet has quit and reopened Warp:
+
+- **Never conclude the overlay is broken from a screenshot.** A blank capture is expected and proves nothing.
+- Verify the overlay through evidence that does not need the screen: Rust probes (`is_visible`, `outer_position`), the frontend's `set_hit_rect` calls (a non-empty hit-rect proves the canvas painted opaque pixels), and console/stderr output.
+- Ask Tejpreet to confirm anything genuinely visual.
+
+After the Warp restart, re-verify with a real capture: overlay visible bottom-right on first run, drag-to-move, position surviving a relaunch, and clicks passing through the transparent area to the app underneath.
+
+## Repo layout
 
 ```
-docs/          HANDOFF-CLAUDE-CODE.md, HANDOVER.md, KICKOFF-PROMPT.md
+ui/            index.html, style.css, main.js (overlay entry), companion.js (sprite runtime),
+               sprites.js (VERBATIM — never modify)
+src-tauri/     Rust: lib.rs (commands + setup), overlay.rs (click-through hit-testing),
+               state.rs (state.json persistence)
+scripts/       gen-icon.mjs — renders the app icon from sprites.js, zero deps
+docs/          HANDOFF-CLAUDE-CODE.md, HANDOVER.md, KICKOFF-PROMPT.md, ARCHITECTURE.md
 docs/demo/     Self-contained HTML prototypes (chat + onboarding) — behavioral source of truth
-docs/reference/ Design Guide, Suit Guy reference sheet, prototype .dc.html sources + their sprites.js/support.js copies
-ui/sprites.js  The shipped sprite library (ES module, canvas 2D, zero deps)
+docs/reference/ Design Guide, Suit Guy reference sheet, prototype .dc.html sources
 design-assets/ PNG exports of every sprite strip, weapon, and icon (generated from sprites.js)
 ```
 
