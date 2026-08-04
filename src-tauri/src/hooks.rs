@@ -37,7 +37,7 @@ struct HookSpec {
     emits: &'static str,
 }
 
-const HOOK_SPECS: [HookSpec; 6] = [
+const HOOK_SPECS: [HookSpec; 8] = [
     HookSpec { event: "SessionStart", matcher: None, emits: "session_start" },
     HookSpec { event: "UserPromptSubmit", matcher: None, emits: "prompt" },
     // Only the tools that mean visible work; matching everything would put the
@@ -46,6 +46,11 @@ const HOOK_SPECS: [HookSpec; 6] = [
     HookSpec { event: "PostToolUse", matcher: None, emits: "tool_end" },
     HookSpec { event: "Stop", matcher: None, emits: "done" },
     HookSpec { event: "Notification", matcher: None, emits: "attention" },
+    // Claude Code reports failures on their own events, which beats inferring
+    // them from a tool result. The stdin sniffing in pixelpal-emit stays as a
+    // fallback for builds that do not emit these.
+    HookSpec { event: "PostToolUseFailure", matcher: None, emits: "error" },
+    HookSpec { event: "StopFailure", matcher: None, emits: "error" },
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -171,7 +176,12 @@ fn prune(hooks: &mut Map<String, Value>, event: &str) {
 
 fn entry_for(spec: &HookSpec, binary: &Path) -> Value {
     let command = format!("\"{}\" {}", binary.display(), spec.emits);
-    let mut entry = json!({ "hooks": [{ "type": "command", "command": command }] });
+    // `async` lets Claude Code fire the hook without waiting for it. The shim is
+    // already fire-and-forget and costs under a millisecond, but a companion
+    // should contribute exactly zero latency to someone's session.
+    let mut entry = json!({
+        "hooks": [{ "type": "command", "command": command, "async": true }]
+    });
     if let Some(matcher) = spec.matcher {
         entry["matcher"] = Value::String(matcher.to_string());
     }
@@ -305,6 +315,29 @@ mod tests {
         apply_hooks(&mut settings, &binary()).unwrap();
         for spec in &HOOK_SPECS {
             assert_eq!(ours_in(&settings, spec.event), 1, "{} missing", spec.event);
+        }
+    }
+
+    #[test]
+    fn hooks_are_async_so_they_never_block_a_session() {
+        let mut settings = Map::new();
+        apply_hooks(&mut settings, &binary()).unwrap();
+        for spec in &HOOK_SPECS {
+            let entry = &installed(&settings)[spec.event][0];
+            assert_eq!(entry["hooks"][0]["async"], true, "{} blocks", spec.event);
+        }
+    }
+
+    #[test]
+    fn failures_map_to_the_error_event() {
+        let mut settings = Map::new();
+        apply_hooks(&mut settings, &binary()).unwrap();
+        for event in ["PostToolUseFailure", "StopFailure"] {
+            let command = installed(&settings)[event][0]["hooks"][0]["command"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            assert!(command.ends_with(" error"), "{event} -> {command}");
         }
     }
 
