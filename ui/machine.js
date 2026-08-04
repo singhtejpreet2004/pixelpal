@@ -40,7 +40,7 @@ const FIRST_BREAK_DELAY_MS = 14000;
 // in the chat demo, where a reply's length sets the pace), so they are tuned to
 // read clearly at the 150 ms tick: long enough to register, short enough that
 // the pet is back to work before you look away.
-const CELEBRATE_MS = 1800;
+const CELEBRATE_MS = 2400;
 const PANIC_MS = 1200;
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -309,16 +309,16 @@ export class CompanionMachine {
   }
 
   /**
-   * Task finished.
+   * Task finished: a little victory boogie.
    *
-   * sprites.js has no `celebrate` loop and is frozen, so this reuses `irr`'s
-   * arm-raise — exactly the substitution HANDOFF §4 sanctions for the jump/wave
-   * ("`irr`-style arm raise reused"). Confetti, which is what really sells the
-   * celebration, is M6/M7's job.
+   * `dance` is not a sprites.js animation — it is choreographed in companion.js
+   * from `irr`'s two neutral sway frames plus a bob, which keeps the frozen
+   * sprite library untouched while giving `done` something that reads as
+   * celebration rather than as the irritation pose. Confetti follows in M6/M7.
    */
   celebrate(text) {
     this.busy = false;
-    this.hold('irr', CELEBRATE_MS, text ?? 'done ✓');
+    this.hold('dance', CELEBRATE_MS, text ?? "I'm done!");
   }
 
   /** Claude needs the user: permission prompt, or waiting on input. */

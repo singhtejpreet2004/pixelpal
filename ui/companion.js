@@ -24,6 +24,27 @@ const LAND_TICKS = 7;
 export const CHARACTERS = ['suit', 'thot', 'nerd', 'cat', 'dog', 'desi'];
 const FALLBACK_CHARACTER = 'nerd';
 
+/**
+ * The victory boogie.
+ *
+ * sprites.js has no celebration loop and is frozen, so this one is
+ * choreographed rather than drawn: `irr` frames 0 and 2 are a clean lean-left /
+ * lean-right with arms half-raised — the anger marks and the scowl dust live on
+ * frames 1 and 3, which we simply never ask for. Adding a per-step bob on top
+ * turns the sway into a dance.
+ *
+ * Nothing in the sprite library is modified: we only choose frames and
+ * translate the canvas, which is exactly what the drawFrame API is for.
+ *
+ * `lift` is in grid cells, not pixels.
+ */
+const DANCE_STEPS = [
+  { frame: 0, lift: 0 },
+  { frame: 2, lift: 3 },
+  { frame: 0, lift: 1 },
+  { frame: 2, lift: 4 },
+];
+
 export class Companion {
   /**
    * @param {HTMLCanvasElement} canvas the 128x128 sprite canvas
@@ -70,6 +91,12 @@ export class Companion {
       drawIdle(ctx, who, frame % BLINK_PERIOD === BLINK_PERIOD - 1, CELL);
     } else if (this.mode === 'land') {
       drawFrame(ctx, who, 'land', Math.min(LOOP_FRAMES - 1, frame), CELL);
+    } else if (this.mode === 'dance') {
+      const step = DANCE_STEPS[frame % DANCE_STEPS.length];
+      ctx.save();
+      ctx.translate(0, -step.lift * CELL);
+      drawFrame(ctx, who, 'irr', step.frame, CELL);
+      ctx.restore();
     } else {
       drawFrame(ctx, who, this.mode, frame % LOOP_FRAMES, CELL);
     }
