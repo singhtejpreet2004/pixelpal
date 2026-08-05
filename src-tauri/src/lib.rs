@@ -294,6 +294,7 @@ pub fn run() {
             onboarding::onboarding_open,
             onboarding::onboarding_heartbeat,
             onboarding::claude_code_installed,
+            onboarding::onboarding_visible,
             onboarding::onboarding_focus,
             onboarding::onboarding_step,
             onboarding::onboarding_finish,

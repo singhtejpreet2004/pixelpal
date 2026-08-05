@@ -505,3 +505,35 @@ watching. `TERM_PROGRAM` is unset entirely for a bundled `.app`, so a running
 iTerm is preferred before falling back to Terminal. And because the first launch
 also triggers a macOS Automation prompt, the countdown is cancellable from the
 graduation card and the card says the prompt is coming.
+
+### The pet moves out of the checklist's way
+
+The sparring card sits in the bottom-left corner, so the flow parks the
+companion in the bottom-right while it runs — otherwise a pet whose saved home
+is on the left stands on top of the card the user is being asked to work
+through. It is not persisted and does not go through the drag path, so the
+user's real corner survives in state.json and is exactly what the walk home at
+graduation returns to.
+
+### The flow's page is loaded even when the flow is closed
+
+Tauri creates the onboarding window at launch and merely hides it, so
+`onboarding.js` is running for the entire life of the app whether or not anyone
+is being onboarded. That produced a real bug: the page kept heartbeating, WebKit
+throttles timers in hidden windows, the beats stopped, and the watchdog
+"rescued" a window that had never been shown.
+
+Two guards, because either alone is a half fix: the page does nothing at all
+until it is activated, and the watchdog only ever watches a window that is
+actually visible. The activation signal is the `onboarding-open` event *plus* a
+direct visibility query at startup — on a fresh install the window is shown
+during Rust's `setup`, which can beat the WebView to registering its listener,
+and a missed event would leave the flow loaded but inert.
+
+### Escape means "not now", not "never"
+
+The flow takes keyboard focus and covers the screen, so a stray keypress lands
+in it. When Escape marked onboarding complete, one accidental press retired the
+hiring process permanently. Only graduating or explicitly choosing SKIP ALL
+records it as done now; Escape closes the window and leaves it to return on the
+next launch.

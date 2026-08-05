@@ -118,6 +118,7 @@ pub fn onboarding_open(app: AppHandle) -> Result<(), String> {
         .ok_or_else(|| "onboarding window is missing".to_string())?;
 
     cover_pet_monitor(&app, &window);
+    park_pet_for_the_flow(&app);
 
     // Join every Space for the same reason the overlay does: the flow should
     // not be stranded on the desktop the app happened to launch on.
@@ -135,6 +136,25 @@ pub fn onboarding_open(app: AppHandle) -> Result<(), String> {
     // fails to appear is indistinguishable from one that was never started.
     eprintln!("[pixelpal] hiring process opened");
     Ok(())
+}
+
+/// Parks the companion on the right of the screen for the duration of the flow.
+///
+/// Ergonomics: the sparring checklist sits in the bottom-left corner, and a pet
+/// whose saved home is also on the left would stand on top of the card the user
+/// is being asked to read and work through. Putting it opposite the checklist
+/// means both are visible at once for the whole lesson.
+///
+/// Deliberately not persisted, and deliberately not the drag path — the user's
+/// real corner is untouched in state.json, which is what the walk home at
+/// graduation returns to. Snapping rather than animating is fine: the boot
+/// screen is covering the display when this runs.
+fn park_pet_for_the_flow(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else { return };
+    let Some(corner) = default_corner(&window) else { return };
+    if let Err(err) = window.set_position(LogicalPosition::new(corner.x, corner.y)) {
+        eprintln!("[pixelpal] could not park the companion for onboarding: {err}");
+    }
 }
 
 /// Sizes and positions the flow over whichever monitor currently holds the pet.
@@ -155,6 +175,19 @@ fn cover_pet_monitor(app: &AppHandle, window: &WebviewWindow) {
     if let Err(err) = window.set_size(LogicalSize::new(size.width, size.height)) {
         eprintln!("[pixelpal] could not size the hiring process: {err}");
     }
+}
+
+/// Whether the flow is on screen right now.
+///
+/// The page asks this once at startup because it cannot rely on the
+/// `onboarding-open` event: on a fresh install the window is shown during
+/// `setup`, which can easily beat the WebView to registering its listener. A
+/// missed event would leave the flow loaded but inert.
+#[tauri::command]
+pub fn onboarding_visible(app: AppHandle) -> bool {
+    app.get_webview_window(ONBOARDING_LABEL)
+        .and_then(|window| window.is_visible().ok())
+        .unwrap_or(false)
 }
 
 /// Whether the Claude Code CLI is installed.
@@ -196,6 +229,21 @@ pub fn onboarding_focus(app: AppHandle) {
 pub fn spawn_watchdog(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(WATCHDOG_INTERVAL);
+
+        // Only ever watch a window the user can actually see. Tauri creates the
+        // flow window at launch and merely hides it, so its page is alive and
+        // running timers on every single run — and WebKit throttles or suspends
+        // timers in a hidden window, which would look exactly like a stall.
+        // Watching an invisible window can only ever produce false alarms.
+        let visible = app
+            .get_webview_window(ONBOARDING_LABEL)
+            .and_then(|window| window.is_visible().ok())
+            .unwrap_or(false);
+        if !visible {
+            app.state::<FlowState>().stop_watching();
+            continue;
+        }
+
         let Some(silence) = app.state::<FlowState>().silence() else { continue };
         if silence < STALL_UNBLOCK {
             continue;
@@ -260,9 +308,15 @@ pub fn onboarding_overlay_frame(app: AppHandle) -> Option<OverlayFrame> {
 /// pet home, and (optionally) opens Claude Code.
 ///
 /// `launch` is false when the user bailed out with SKIP ALL — skipping the
-/// tutorial should not also throw a terminal window at them.
+/// tutorial should not also throw a terminal window at them. `remember` is
+/// false for Escape, which means "not now" rather than "never": the flow comes
+/// back on the next launch.
 #[tauri::command]
-pub fn onboarding_finish(app: AppHandle, launch: bool) -> Result<Option<String>, String> {
+pub fn onboarding_finish(
+    app: AppHandle,
+    launch: bool,
+    remember: bool,
+) -> Result<Option<String>, String> {
     // Getting out of the user's way happens first and cannot fail. Persisting
     // the flag is done after, and a failure there is logged rather than
     // returned: a full disk is a reason to run the hiring process again next
@@ -277,14 +331,20 @@ pub fn onboarding_finish(app: AppHandle, launch: bool) -> Result<Option<String>,
         interaction.set_hit_rects(Vec::new());
     }
 
-    match app.state::<AppState>().0.lock() {
-        Ok(mut guard) => {
-            guard.onboarded = true;
-            if let Err(err) = guard.save() {
-                eprintln!("[pixelpal] could not record that onboarding finished: {err}");
+    // `remember: false` is Escape — "not now", which must leave the flow to
+    // return next launch. A stray keypress on a window that just took focus
+    // should never be able to permanently retire the hiring process; only
+    // finishing it, or explicitly choosing SKIP ALL, does that.
+    if remember {
+        match app.state::<AppState>().0.lock() {
+            Ok(mut guard) => {
+                guard.onboarded = true;
+                if let Err(err) = guard.save() {
+                    eprintln!("[pixelpal] could not record that onboarding finished: {err}");
+                }
             }
+            Err(_) => eprintln!("[pixelpal] state lock poisoned; onboarding will run again"),
         }
-        Err(_) => eprintln!("[pixelpal] state lock poisoned; onboarding will run again"),
     }
 
     let _ = app.emit_to(OVERLAY_LABEL, EVENT_STEP, "finished");

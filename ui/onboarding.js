@@ -123,6 +123,15 @@ let launchTimer = null;
 let advanceTimer = null;
 let lastHitKey = '';
 let lastFocusAt = 0;
+/**
+ * True only while the flow is on screen.
+ *
+ * Tauri creates this window at launch and hides it, so this page is loaded and
+ * running for the entire life of the app whether or not anyone is being
+ * onboarded. Nothing here — heartbeats, hit-rects, key handling — may do
+ * anything until the window is actually shown.
+ */
+let active = false;
 
 const reportError = (err) => console.error('[pixelpal]', err);
 
@@ -147,6 +156,7 @@ const say = (text) => tell(`say:${text}`);
  * union rect the overlay uses.
  */
 function reportHitRects() {
+  if (!active) return;
   const rects = [];
   for (const node of document.querySelectorAll('.hit')) {
     if (node.hidden || node.offsetParent === null) continue;
@@ -551,9 +561,10 @@ function dropConfetti() {
   }
 }
 
-function closeFlow(launch) {
+function closeFlow(launch, remember = true) {
   clearTimeout(launchTimer);
-  invoke('onboarding_finish', { launch })
+  active = false;
+  invoke('onboarding_finish', { launch, remember })
     .then((message) => {
       if (message) console.info('[pixelpal]', message);
     })
@@ -615,12 +626,14 @@ async function boot() {
   el('skip-all').addEventListener('click', skipAll);
 
   document.addEventListener('keydown', (event) => {
+    if (!active) return;
     // The escape hatch. This window is full-screen, always-on-top and has no
     // title bar, so it must be dismissible from the keyboard no matter which
     // step wedged — matching the console window, which already closes on Esc.
     if (event.key === 'Escape') {
       state.graduated = false;
-      closeFlow(false);
+      // "Not now", not "never": the flow returns on the next launch.
+      closeFlow(false, false);
       return;
     }
     if (state.step === 'boot') {
@@ -644,16 +657,15 @@ async function boot() {
 
   // Re-shown by the tray for a replay: start from the top and re-measure, since
   // the window may now be covering a different display.
-  await listen('pixelpal://onboarding-open', () => {
-    replay();
-    lastHitKey = '';
-    reportHitRects();
-  });
+  await listen('pixelpal://onboarding-open', activate);
 
   setInterval(reportHitRects, HIT_RECT_MS);
-  // Proof of life. If these stop, Rust releases the cursor and then closes the
-  // window — this page owns the whole screen and must not be able to keep it.
-  setInterval(() => invoke('onboarding_heartbeat').catch(reportError), HEARTBEAT_MS);
+  // Proof of life, but only while the flow is up. If these stop, Rust releases
+  // the cursor and then closes the window — this page owns the whole screen and
+  // must not be able to keep it.
+  setInterval(() => {
+    if (active) invoke('onboarding_heartbeat').catch(reportError);
+  }, HEARTBEAT_MS);
   // Losing focus during sparring means the pet took it; take it back.
   window.addEventListener('blur', reclaimFocus);
   window.addEventListener('resize', () => {
@@ -662,6 +674,19 @@ async function boot() {
   });
 
   document.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  // The event above can be emitted before this page finished loading — on a
+  // fresh install the window is shown during Rust's setup. Asking directly
+  // covers that race; without it the flow would load but never wake up.
+  if (await invoke('onboarding_visible')) activate();
+}
+
+/** Wakes the flow up and starts it from the top. */
+function activate() {
+  active = true;
+  replay();
+  lastHitKey = '';
+  reportHitRects();
 }
 
 boot().catch(reportError);
