@@ -13,7 +13,7 @@ Produces, in `target/release/bundle/`:
 
 ```
 macos/PixelPal.app
-dmg/PixelPal_0.1.0_aarch64.dmg     <- the shareable file
+dmg/PixelPal_0.2.0_aarch64.dmg     <- the shareable file
 ```
 
 Roughly 3.2 MB, signed, ready to send.
@@ -132,7 +132,7 @@ a *different* identity, which resets everyone's permissions.
 Never ship a bundle you have not opened. Mount it and look:
 
 ```bash
-DMG=target/release/bundle/dmg/PixelPal_0.1.0_aarch64.dmg
+DMG=target/release/bundle/dmg/PixelPal_0.2.0_aarch64.dmg
 hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/ppcheck
 
 ls /tmp/ppcheck/PixelPal.app/Contents/MacOS/      # all THREE binaries

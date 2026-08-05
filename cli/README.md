@@ -286,7 +286,7 @@ $ printf '%s\n' \
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"say","arguments":{"text":"hi"}}}' \
   | ./target/release/pixelpal-mcp
-{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"PixelPal is a pixel companion…","protocolVersion":"2025-06-18","serverInfo":{"name":"pixelpal","version":"0.1.0"}}}
+{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"PixelPal is a pixel companion…","protocolVersion":"2025-06-18","serverInfo":{"name":"pixelpal","version":"0.2.0"}}}
 {"id":2,"jsonrpc":"2.0","result":{"content":[{"text":"PixelPal is not running — start the app and try again.","type":"text"}],"isError":true}}
 ```
 

@@ -1,6 +1,6 @@
 [package]
 name = "pixelpal-emit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fire-and-forget hook shim: reports a Claude Code event to the running PixelPal overlay."
 license = "MIT"
 edition = "2021"

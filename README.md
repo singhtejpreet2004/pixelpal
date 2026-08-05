@@ -327,7 +327,7 @@ Every folder carries its own README with the detail for that layer.
 | [`ui/`](ui/README.md) | The WebView frontend: sprite runtime, mode machine, the three windows | [README](ui/README.md) |
 | [`src-tauri/`](src-tauri/README.md) | The Rust core: tray, overlay, socket bus, MCP, injector, key tap | [README](src-tauri/README.md) |
 | [`cli/`](cli/README.md) | `pixelpal-emit` (hook shim) · `pixelpal-mcp` (MCP server) | [README](cli/README.md) |
-| [`scripts/`](scripts/README.md) | `gen-icon.mjs`, `gen-sounds.mjs` — zero-dependency generators | [README](scripts/README.md) |
+| [`scripts/`](scripts/README.md) | `gen-app-icon.mjs`, `gen-icon.mjs`, `gen-sounds.mjs` — asset generators | [README](scripts/README.md) |
 | [`docs/`](docs/README.md) | Specs, architecture record, prototypes, design reference | [README](docs/README.md) |
 | — | Installing and first run, for anyone using it | [SETUP.md](SETUP.md) |
 | — | Building, signing and shipping a release | [docs/RELEASING.md](docs/RELEASING.md) |
@@ -336,7 +336,7 @@ Every folder carries its own README with the detail for that layer.
 
 ### `ui/sprites.js` is frozen
 
-It is the generative source of every PNG in `design-assets/`, the app icon, and the six menu-bar faces. **Never modify it.** All rendering goes through its exports (`drawFrame`, `drawIdle`, `drawHero`, `drawWeapon`, `drawWhipLash`, `drawIcon`). New choreography happens by *choosing frames* — the celebrate loop and the walk home are both built that way, out of frames the library already had.
+It is the generative source of every PNG in `design-assets/` and the six menu-bar faces. **Never modify it.** All rendering goes through its exports (`drawFrame`, `drawIdle`, `drawHero`, `drawWeapon`, `drawWhipLash`, `drawIcon`). New choreography happens by *choosing frames* — the celebrate loop and the walk home are both built that way, out of frames the library already had.
 
 ### Commands
 
@@ -344,7 +344,8 @@ It is the generative source of every PNG in `design-assets/`, the app icon, and 
 pnpm install                                       # once
 pnpm dev                                           # tauri dev
 pnpm build                                         # .app + .dmg
-pnpm icon                                          # regenerate app + tray icons from sprites.js
+pnpm icon                                          # regenerate the app icon set from the committed artwork
+pnpm icon:tray                                     # regenerate the menu-bar faces from sprites.js
 pnpm sounds                                        # regenerate every .wav from its documented preset
 cargo test   --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets

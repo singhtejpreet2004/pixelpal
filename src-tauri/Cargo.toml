@@ -1,6 +1,6 @@
 [package]
 name = "pixelpal"
-version = "0.1.0"
+version = "0.2.0"
 description = "A pixel companion that lives on your macOS desktop and mirrors what Claude Code is doing."
 authors = ["PixelPal contributors"]
 license = "MIT"

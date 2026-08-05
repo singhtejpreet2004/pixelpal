@@ -10,7 +10,8 @@ This repo builds **PixelPal**, a Tauri v2 macOS desktop-companion app: an always
 pnpm install                 # once
 pnpm dev                     # tauri dev — runs the overlay (Ctrl+C in the terminal to stop)
 pnpm build                   # tauri build — .app + .dmg
-pnpm icon                    # regenerate app icons from ui/sprites.js
+pnpm icon                    # regenerate the app icon set from src-tauri/icons/source-nerd-1024.png
+pnpm icon:tray               # regenerate the menu-bar faces from ui/sprites.js
 cargo build   --manifest-path src-tauri/Cargo.toml
 cargo clippy  --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test    --manifest-path src-tauri/Cargo.toml
@@ -54,7 +55,8 @@ ui/            index.html, style.css, main.js (overlay entry), companion.js (spr
                console.html/js (pixel consoles), onboarding.html/js (the hiring process)
 src-tauri/     Rust: lib.rs (commands + setup), overlay.rs (click-through hit-testing),
                state.rs (state.json persistence), onboarding.rs (the hiring process)
-scripts/       gen-icon.mjs — renders the app icon from sprites.js, zero deps
+scripts/       gen-app-icon.mjs — app icon set from the committed source-nerd-1024.png artwork
+               gen-icon.mjs — renders the menu-bar faces from sprites.js, zero deps
 docs/          HANDOFF-CLAUDE-CODE.md, HANDOVER.md, KICKOFF-PROMPT.md, ARCHITECTURE.md
 docs/demo/     Self-contained HTML prototypes (chat + onboarding) — behavioral source of truth
 docs/reference/ Design Guide, Suit Guy reference sheet, prototype .dc.html sources

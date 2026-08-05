@@ -144,11 +144,32 @@ only. The chat demo's 112 px was a concession to its input-box layout; the
 standalone overlay has no such constraint, so the 128 px canvas is displayed 1:1
 and every authored pixel is exactly one screen pixel.
 
-### The app icon is generated from sprites.js
+### The app icon is a committed artwork file, not a rendered sprite
 
-`scripts/gen-icon.mjs` renders Suit Guy's idle pose through a ~20-line canvas
-shim and a hand-rolled PNG encoder (Node's `zlib` only). No image dependency
-enters the project, and the icon cannot drift from the character art.
+Until 0.2.0 `scripts/gen-icon.mjs` rendered Suit Guy's idle pose into the icon
+source through a ~20-line canvas shim and a hand-rolled PNG encoder. It was
+elegant and it looked wrong: a sprite pose is a bare character on transparency,
+so at Finder, Dock and Launchpad sizes it read as a floating fragment with no
+shape of its own.
+
+0.2.0 replaced it with `src-tauri/icons/source-nerd-1024.png` — a hand-authored
+1024x1024 RGBA artwork with the cream rounded-square background baked in. It is
+the one asset in the repo that is a source rather than an output.
+`scripts/gen-app-icon.mjs` hands it to `tauri icon` and prunes the Windows, iOS
+and Android files that command emits unasked for.
+
+Two properties were deliberate. **The icon ships inside the bundle:**
+`icon.icns` is compiled into `PixelPal.app/Contents/Resources`, and because the
+source is committed rather than referenced from one developer's disk, a `.dmg`
+shows the same icon on every machine it is copied to. **The old path was removed
+rather than disabled:** `gen-icon.mjs` is tray-only now and cannot write an app
+icon source, so no future run can revert the shipped icon.
+`src-tauri/tests/icon_bundle.rs` enforces both, pinning the source by CRC-32 and
+length and asserting the `.icns` carries the full ic07/ic08/ic09/ic10 retina set.
+
+The tray faces are still rendered from `sprites.js`, where drift from the
+character art genuinely would be a bug — see "the menu-bar face" below. No image
+dependency enters the project either way.
 
 ### Dev-only right-click quit
 
@@ -249,7 +270,7 @@ exactly for suit, thot, cat (`▮▮▮▮▮`) and nerd (`▮▮▮▮▯`).
 
 ### Tray faces are embedded, not loaded
 
-`scripts/gen-icon.mjs --tray` crops a 22×22-cell window around each character's
+`pnpm icon:tray` (`scripts/gen-icon.mjs --tray`) crops a 22×22-cell window around each character's
 head and renders it at cell = 2, producing exactly the 44×44 physical pixels
 macOS wants for a 22 pt menu-bar icon — authored pixels at 1:1, never resampled.
 The six faces are `include_bytes!`'d into the binary so switching the tray icon

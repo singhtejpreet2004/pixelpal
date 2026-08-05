@@ -35,7 +35,7 @@ Claude Code first — PixelPal has nothing to mirror until you do.
 
 ## Option A — install the app (easiest)
 
-1. Download `PixelPal_0.1.0_aarch64.dmg`.
+1. Download `PixelPal_0.2.0_aarch64.dmg`.
 2. Open it, drag **PixelPal** into **Applications**.
 3. Launch it from Applications.
 
