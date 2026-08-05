@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PixelPal — The Hiring Process</title>
+    <link rel="stylesheet" href="./onboarding.css" />
+  </head>
+  <body>
+    <!-- The window covers the whole display but paints almost none of it: the
+         desktop, and the real companion, have to stay visible underneath.
+         Anything the user must be able to click carries class="hit", which is
+         what onboarding.js reports to Rust as an interactive region. -->
+
+    <!-- STEP 0 · BOOT
+         Starts hidden and is revealed by onboarding.js. This window covers the
+         whole display, so a script that never boots must leave a transparent
+         window, not an opaque black one the user cannot dismiss. -->
+    <section id="boot" class="step hit" hidden>
+      <div class="logo">PIXEL PAL</div>
+      <div class="sub">v1.0 · THE HIRING PROCESS</div>
+      <div class="blink prompt">CLICK TO START</div>
+      <div class="swatches">
+        <span style="background: #e8734a"></span>
+        <span style="background: #f2c464"></span>
+        <span style="background: #6fa8dc"></span>
+        <span style="background: #e8638c"></span>
+      </div>
+      <div id="boot-warning" hidden>
+        NO `claude` CLI FOUND.<br />
+        PIXEL PAL MIRRORS CLAUDE CODE, NOT THE CLAUDE DESKTOP APP.<br />
+        THE PET WILL NOT REACT TO ANYTHING UNTIL CLAUDE CODE IS INSTALLED.
+      </div>
+    </section>
+
+    <!-- The landing zone, flashed over wherever the overlay actually is. -->
+    <div id="target" hidden></div>
+
+    <!-- STEP 1 · THE DROP -->
+    <section id="drop" class="step card hit" hidden>
+      <div class="card-title">STEP 1 · THE DROP</div>
+      <div class="card-body center">
+        <p>Your new hire is inbound. Watch the landing zone.</p>
+        <div class="actions center">
+          <button id="drop-continue" class="primary" hidden>CONTINUE ▸</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2 · CASTING CALL -->
+    <section id="cast" class="step card hit" hidden>
+      <div class="card-title">STEP 2 · CASTING CALL</div>
+      <div class="card-body">
+        <p>Pick your employee. The others will cope.</p>
+        <div id="cast-grid" class="grid"></div>
+        <div class="actions">
+          <button id="cast-hire" class="primary">HIRE ▸</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3 · PAPERWORK -->
+    <section id="perm" class="step card hit" hidden>
+      <div class="card-title">
+        <span>STEP 3 · PAPERWORK</span>
+        <span id="perm-count">1/4</span>
+      </div>
+      <div class="card-body">
+        <div id="perm-title" class="quest-title"></div>
+        <p id="perm-why"></p>
+        <pre id="perm-snippet" class="snippet"></pre>
+        <div id="perm-result" class="result" hidden></div>
+        <div class="actions">
+          <button id="perm-settings" class="ghost" hidden>OPEN SETTINGS</button>
+          <button id="perm-skip" class="ghost">SKIP</button>
+          <button id="perm-grant" class="primary">GRANT ▸</button>
+        </div>
+        <div id="perm-ticks" class="ticks"></div>
+      </div>
+    </section>
+
+    <!-- STEP 4 · SPARRING -->
+    <section id="spar" class="step card hit" hidden>
+      <div class="card-title">STEP 4 · SPARRING</div>
+      <div class="card-body">
+        <div id="spar-tasks" class="tasks"></div>
+        <div class="actions">
+          <button id="spar-graduate" class="primary" hidden>GRADUATE ▸</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FIRST DAY -->
+    <section id="done" class="step card hit" hidden>
+      <div class="card-title">FIRST DAY COMPLETE</div>
+      <div class="card-body center">
+        <p id="done-body"></p>
+        <div id="done-countdown" class="blink countdown" hidden>OPENING CLAUDE IN 5 SECONDS…</div>
+        <div id="done-note" class="note" hidden>
+          macOS will ask for permission to control your terminal the first time.
+        </div>
+        <div class="actions center">
+          <button id="done-stay" class="ghost" hidden>DON'T OPEN CLAUDE</button>
+          <button id="done-replay" class="ghost">REPLAY ONBOARDING</button>
+          <button id="done-close" class="ghost" hidden>CLOSE</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="confetti" aria-hidden="true"></div>
+
+    <!-- Progress dots + the escape hatch, on screen for the whole flow. -->
+    <div id="chrome" class="hit">
+      <div id="dots"></div>
+      <button id="skip-all" class="link">SKIP ALL</button>
+    </div>
+
+    <script type="module" src="./onboarding.js"></script>
+  </body>
+</html>

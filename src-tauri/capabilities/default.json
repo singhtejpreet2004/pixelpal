@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for the overlay and console windows. Deliberately minimal: all window mutation goes through PixelPal's own commands. The one plugin permission is the confirm dialog THE GUN uses before it ends a session.",
+  "description": "Capabilities for the overlay, console and onboarding windows. Deliberately minimal: all window mutation goes through PixelPal's own commands. The one plugin permission is the confirm dialog THE GUN uses before it ends a session.",
   "windows": [
     "overlay",
-    "console"
+    "console",
+    "onboarding"
   ],
   "permissions": [
     "core:default",

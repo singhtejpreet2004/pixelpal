@@ -26,6 +26,7 @@ const EVENT_HOOK = 'pixelpal://hook';
 const EVENT_MCP = 'pixelpal://mcp';
 const EVENT_KEYSTROKE = 'pixelpal://keystroke';
 const EVENT_QUICKDRAW = 'pixelpal://quickdraw';
+const EVENT_ONBOARDING = 'pixelpal://onboarding';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
@@ -39,6 +40,8 @@ const whackElement = document.getElementById('whack');
 const LASH_FRAME_MS = 75;
 const LASH_FRAMES = 6;
 const WHACK_MS = 520;
+/** Walk-home safety ceiling: onboarding.rs caps the stroll itself at 3 s. */
+const WALK_HOLD_MS = 4000;
 /** Effort levels the gun and the nerf re-roll between. */
 let effort = 'high';
 /** Quick-draw remembers what you last reached for. */
@@ -57,6 +60,26 @@ let lastReported = null;
 /** True while the cursor is over the sprite or its tool row. */
 let hovering = false;
 
+/**
+ * Onboarding state (M7).
+ *
+ * `tutorial` is on for the whole hiring process. It makes two changes to how
+ * the pet behaves, both so the lesson cannot have real consequences: a strike
+ * is played out locally instead of typing into the user's live Claude Code
+ * session (HANDOFF §7 step 5 asks for a sandbox echo), and the practice drag is
+ * a rehearsal that is not written to state.json — the pet walks back to its
+ * saved corner at graduation.
+ */
+let tutorial = false;
+/** True between the parachute launching and the flow being told it landed. */
+let awaitingLanding = false;
+
+/** Reports a completed sparring exercise to the onboarding checklist. */
+function noteTutorial(kind) {
+  if (!tutorial) return;
+  invoke('tutorial_event', { kind }).catch(reportError);
+}
+
 /** Paints the pixel icons into the hover buttons once, at boot. */
 function paintTools() {
   for (const canvasEl of toolsElement.querySelectorAll('canvas')) {
@@ -69,6 +92,7 @@ function renderArmed(weapon) {
   canvas.classList.toggle('armed', Boolean(weapon));
   armedChip.classList.toggle('visible', Boolean(weapon));
   if (!weapon) return;
+  noteTutorial('weapon');
   const ctx = armedChip.getContext('2d');
   ctx.clearRect(0, 0, armedChip.width, armedChip.height);
   drawWeapon(ctx, weapon, 2);
@@ -203,9 +227,13 @@ function onPointerUp(event) {
       const weapon = machine.strike();
       if (weapon === 'whip') playLash();
       playWhack();
+      noteTutorial('strike');
       applyStrike(weapon).catch(reportError);
     } else {
       invoke('note_poke').catch(reportError);
+      // The lesson is "poke me twice", so it only counts once the pet is
+      // actually irritated — which is what the second poke inside 1.3 s does.
+      if (companion.mode === 'irr') noteTutorial('poke');
     }
     return;
   }
@@ -214,7 +242,9 @@ function onPointerUp(event) {
   canvas.classList.remove('dragging');
   machine.endHold();
   flushMove();
-  if (lastWindowPos) invoke('save_position', lastWindowPos).catch(reportError);
+  noteTutorial('drag');
+  // A practice drag is not a decision about where the pet lives.
+  if (lastWindowPos && !tutorial) invoke('save_position', lastWindowPos).catch(reportError);
 }
 
 function onClick() {
@@ -271,6 +301,13 @@ function rerollEffort() {
  */
 async function applyStrike(weapon) {
   invoke('note_strike').catch(reportError);
+
+  // Sparring is sparring: the hit lands, the pet freaks out, and nothing
+  // reaches the user's real session, terminal or effort dial.
+  if (tutorial) {
+    console.info('[pixelpal] sparring strike (not sent):', WEAPONS[weapon]?.prompt ?? weapon);
+    return;
+  }
 
   if (weapon === 'nerf') {
     rerollEffort();
@@ -346,6 +383,67 @@ function announce(hook) {
   }
 }
 
+// ---------- onboarding ----------
+
+/**
+ * Plays the overlay's part in the hiring process.
+ *
+ * The flow window has no companion of its own — the pet the user is being
+ * introduced to is this one, on their real desktop — so every beat arrives here
+ * as a small instruction. The `verb:payload` shape keeps the Rust side a plain
+ * string relay with no knowledge of the companion's vocabulary.
+ */
+function applyOnboardingStep(step) {
+  if (typeof step !== 'string') return;
+  const [verb, ...rest] = step.split(':');
+  const payload = rest.join(':');
+
+  switch (verb) {
+    case 'drop':
+      // The parachute, for real, onto the real desktop.
+      tutorial = true;
+      awaitingLanding = true;
+      machine.busy = false;
+      machine.disarm({ silent: true });
+      machine.setMode('land', 'incoming…');
+      break;
+    case 'land':
+      // The casting call: every audition gets a landing, including a re-pick of
+      // the character already hired.
+      machine.setMode('land', 'wardrobe change!');
+      break;
+    case 'spar':
+      tutorial = true;
+      break;
+    case 'mood':
+      machine.setMood(payload);
+      break;
+    case 'say':
+      machine.say(payload);
+      break;
+    case 'celebrate':
+      machine.celebrate();
+      break;
+    case 'walk':
+      // Rust moves the window; this is only the leg animation, held so no idle
+      // timer interrupts it. The ceiling is the walk's own maximum plus a
+      // beat — if the "arrived" event is ever lost, the pet is unresponsive for
+      // a second, not for a minute.
+      machine.hold('walk', WALK_HOLD_MS);
+      break;
+    case 'arrived':
+      machine.holdUntil = 0;
+      machine.setMode('idle');
+      break;
+    case 'finished':
+      tutorial = false;
+      awaitingLanding = false;
+      break;
+    default:
+      break;
+  }
+}
+
 /** Arms the last weapon, or cycles to the next one if already armed. */
 function quickDraw() {
   const next = machine.armed
@@ -377,6 +475,11 @@ async function boot() {
     machine.tick();
     reportHitRect();
     reportMood();
+    // The drop step waits on the real parachute, not on a guessed duration.
+    if (awaitingLanding && companion.mode !== 'land') {
+      awaitingLanding = false;
+      noteTutorial('landed');
+    }
   }, TICK_MS);
 
   paintTools();
@@ -401,7 +504,13 @@ async function boot() {
   await listen(EVENT_ARM, (event) => machine.arm(event.payload));
   await listen(EVENT_MUTE, (event) => sfx.setMuted(event.payload));
   await listen(EVENT_HOOK, (event) => {
-    machine.applyHookEvent(event.payload);
+    // While the hiring process is running it owns the companion. Quest 1
+    // installs the hooks, so a session running in another window starts pushing
+    // think/work/land the moment onboarding is mid-flow — and a pet that
+    // re-parachutes during the paperwork, or looks busy when the card says it
+    // should look nervous, reads as broken. Banners still go out; only the
+    // animation is deferred to the flow.
+    if (!tutorial) machine.applyHookEvent(event.payload);
     announce(event.payload);
   });
   await listen(EVENT_MCP, (event) => {
@@ -429,6 +538,9 @@ async function boot() {
   // its keycap, and a bare W reaches through from whatever app you are typing in.
   await listen(EVENT_KEYSTROKE, () => machine.noteKeystroke());
   await listen(EVENT_QUICKDRAW, () => quickDraw());
+
+  // The hiring process drives the pet through this one channel (M7).
+  await listen(EVENT_ONBOARDING, (event) => applyOnboardingStep(event.payload));
 }
 
 boot().catch(reportError);

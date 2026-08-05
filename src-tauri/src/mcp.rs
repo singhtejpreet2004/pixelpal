@@ -51,7 +51,7 @@ fn install_binary() -> Result<PathBuf, String> {
 
 /// A GUI app's PATH does not include the usual shell locations, so a bare
 /// `claude` would not be found when PixelPal is launched from Finder.
-fn claude_binary() -> Option<PathBuf> {
+pub(crate) fn claude_binary() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(home) = home() {
         candidates.push(home.join(".local/bin/claude"));

@@ -42,6 +42,10 @@ pub struct PersistedState {
     /// the pet hop. Off until asked for — it needs Input Monitoring, and a
     /// keyboard-aware pet has to be opt-in (HANDOFF §3a).
     pub keytap_enabled: bool,
+    /// Set once the hiring process has been completed or skipped. False on a
+    /// fresh install, which is what makes onboarding run exactly once; the tray
+    /// can put it back to false to replay the whole thing.
+    pub onboarded: bool,
 }
 
 impl Default for PersistedState {
@@ -53,6 +57,7 @@ impl Default for PersistedState {
             injection_enabled: true,
             injection_confirmed: false,
             keytap_enabled: false,
+            onboarded: false,
         }
     }
 }

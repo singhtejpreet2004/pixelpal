@@ -1,4 +1,4 @@
-//! Click-through management for the overlay window.
+//! Click-through management for PixelPal's borderless windows.
 //!
 //! The overlay is a transparent window that is much larger than the visible
 //! companion (it carries headroom for speech bubbles and hover buttons). If the
@@ -13,22 +13,31 @@
 //! current opaque bounding box (recomputed from canvas alpha on every 150 ms
 //! tick), and this module compares it against the global cursor position.
 //!
+//! The onboarding window uses the same machinery for a different reason: it
+//! covers the whole screen so its cards can sit anywhere, but the sparring
+//! lesson requires the *real* pet underneath to stay pokeable, so everything
+//! outside the visible cards has to be click-through too. That window reports
+//! several rects at once (a card and the step dots are far apart, and a single
+//! union rect would swallow half the screen), which is why the interactive
+//! region is a list rather than one box.
+//!
 //! Every window call is marshalled onto the main thread: AppKit window and
 //! cursor APIs are main-thread-only, and the polling cadence is cheap enough
 //! that the hop is invisible.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use serde::Deserialize;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 /// ~30 Hz. Fast enough that hover feels instant, slow enough to be free.
 const POLL_INTERVAL: Duration = Duration::from_millis(33);
 
-/// The sprite's opaque bounding box, in logical pixels relative to the window's
-/// top-left corner.
-#[derive(Debug, Clone, Copy)]
+/// An interactive box, in logical pixels relative to the window's top-left
+/// corner.
+#[derive(Debug, Clone, Copy, Deserialize)]
 pub struct HitRect {
     pub x: f64,
     pub y: f64,
@@ -36,18 +45,24 @@ pub struct HitRect {
     pub height: f64,
 }
 
-impl Default for HitRect {
-    /// Before the first frame is painted the pet is not interactive; an empty
-    /// rect means "click straight through", which is the safe default.
-    fn default() -> Self {
-        Self { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+impl HitRect {
+    /// Empty rects are reported routinely (a card that is not on screen yet),
+    /// and an empty rect can never contain the cursor — skip them rather than
+    /// letting a zero-width box match on an exact coordinate.
+    fn is_empty(&self) -> bool {
+        self.width <= 0.0 || self.height <= 0.0
     }
 }
 
-/// Shared click-through state, owned by Tauri and mutated from commands.
+/// Shared click-through state for one window, owned by Tauri and mutated from
+/// commands.
+///
+/// Before the first frame is painted the region is empty, which means "click
+/// straight through" — the safe default for a window the user has not been
+/// shown anything in yet.
 #[derive(Default)]
 pub struct Interaction {
-    hit_rect: Mutex<HitRect>,
+    hit_rects: Mutex<Vec<HitRect>>,
     /// While the user is dragging, the pointer can outrun the window; forcing
     /// the window interactive keeps the drag from being dropped mid-gesture.
     drag_lock: AtomicBool,
@@ -57,9 +72,9 @@ pub struct Interaction {
 }
 
 impl Interaction {
-    pub fn set_hit_rect(&self, rect: HitRect) {
-        if let Ok(mut guard) = self.hit_rect.lock() {
-            *guard = rect;
+    pub fn set_hit_rects(&self, rects: Vec<HitRect>) {
+        if let Ok(mut guard) = self.hit_rects.lock() {
+            *guard = rects;
         }
     }
 
@@ -67,21 +82,49 @@ impl Interaction {
         self.drag_lock.store(active, Ordering::Relaxed);
     }
 
-    fn hit_rect(&self) -> HitRect {
-        self.hit_rect.lock().map(|g| *g).unwrap_or_default()
+    fn hit_rects(&self) -> Vec<HitRect> {
+        self.hit_rects.lock().map(|g| g.clone()).unwrap_or_default()
     }
 }
 
-/// Starts the cursor watcher. Runs for the lifetime of the app.
-pub fn spawn_hit_test_loop(app: AppHandle, window_label: String) {
+/// Every click-through window's state, keyed by window label.
+///
+/// Tauri's managed state is keyed by type, so two windows cannot each manage
+/// their own `Interaction`; this holds both and hands out the right one.
+pub struct Interactions {
+    pub overlay: Arc<Interaction>,
+    pub onboarding: Arc<Interaction>,
+}
+
+impl Default for Interactions {
+    fn default() -> Self {
+        Self { overlay: Arc::new(Interaction::default()), onboarding: Arc::new(Interaction::default()) }
+    }
+}
+
+impl Interactions {
+    /// Resolves a window label to its state. An unknown label yields None so a
+    /// stray call from some future window cannot silently drive the overlay.
+    pub fn for_label(&self, label: &str) -> Option<&Arc<Interaction>> {
+        match label {
+            crate::OVERLAY_LABEL => Some(&self.overlay),
+            crate::onboarding::ONBOARDING_LABEL => Some(&self.onboarding),
+            _ => None,
+        }
+    }
+}
+
+/// Starts a cursor watcher for one window. Runs for the lifetime of the app.
+pub fn spawn_hit_test_loop(app: AppHandle, window_label: String, interaction: Arc<Interaction>) {
     std::thread::spawn(move || loop {
         std::thread::sleep(POLL_INTERVAL);
         let handle = app.clone();
         let label = window_label.clone();
+        let state = interaction.clone();
         // Errors here mean the event loop is gone (app quitting) — stop quietly.
         if handle
             .clone()
-            .run_on_main_thread(move || update_click_through(&handle, &label))
+            .run_on_main_thread(move || update_click_through(&handle, &label, &state))
             .is_err()
         {
             return;
@@ -89,14 +132,13 @@ pub fn spawn_hit_test_loop(app: AppHandle, window_label: String) {
     });
 }
 
-fn update_click_through(app: &AppHandle, label: &str) {
+fn update_click_through(app: &AppHandle, label: &str, interaction: &Interaction) {
     let Some(window) = app.get_webview_window(label) else { return };
-    let interaction = app.state::<Interaction>();
 
     let should_ignore = if interaction.drag_lock.load(Ordering::Relaxed) {
         false
     } else {
-        !cursor_is_over_sprite(app, &window, interaction.hit_rect())
+        !cursor_is_inside(app, &window, &interaction.hit_rects())
     };
 
     // Only touch the window when the answer changes.
@@ -110,8 +152,8 @@ fn update_click_through(app: &AppHandle, label: &str) {
     }
 }
 
-fn cursor_is_over_sprite(app: &AppHandle, window: &WebviewWindow, rect: HitRect) -> bool {
-    if rect.width <= 0.0 || rect.height <= 0.0 {
+fn cursor_is_inside(app: &AppHandle, window: &WebviewWindow, rects: &[HitRect]) -> bool {
+    if rects.iter().all(HitRect::is_empty) {
         return false;
     }
     let (Ok(cursor), Ok(origin), Ok(scale)) = (
@@ -122,11 +164,12 @@ fn cursor_is_over_sprite(app: &AppHandle, window: &WebviewWindow, rect: HitRect)
         return false;
     };
 
-    // Cursor and window origin are physical; the hit-rect is logical.
-    let left = origin.x as f64 + rect.x * scale;
-    let top = origin.y as f64 + rect.y * scale;
-    let right = left + rect.width * scale;
-    let bottom = top + rect.height * scale;
-
-    cursor.x >= left && cursor.x < right && cursor.y >= top && cursor.y < bottom
+    rects.iter().filter(|rect| !rect.is_empty()).any(|rect| {
+        // Cursor and window origin are physical; the hit-rects are logical.
+        let left = origin.x as f64 + rect.x * scale;
+        let top = origin.y as f64 + rect.y * scale;
+        let right = left + rect.width * scale;
+        let bottom = top + rect.height * scale;
+        cursor.x >= left && cursor.x < right && cursor.y >= top && cursor.y < bottom
+    })
 }

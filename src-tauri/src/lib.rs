@@ -11,12 +11,13 @@ mod injector;
 mod keytap;
 mod mcp;
 mod notify;
+mod onboarding;
 mod overlay;
 mod state;
 mod status;
 mod tray;
 
-use overlay::{HitRect, Interaction};
+use overlay::{HitRect, Interactions};
 use console::ConsoleState;
 use status::Status;
 use state::{PersistedState, Position};
@@ -28,7 +29,7 @@ use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
 
 pub const OVERLAY_LABEL: &str = "overlay";
 /// Gap from the screen edges when the pet has never been placed by the user.
-const DEFAULT_MARGIN: f64 = 48.0;
+pub(crate) const DEFAULT_MARGIN: f64 = 48.0;
 
 /// The live, in-memory copy of what will be written to state.json.
 pub struct AppState(pub Mutex<PersistedState>);
@@ -56,14 +57,34 @@ fn save_position(app_state: tauri::State<'_, AppState>, x: f64, y: f64) -> Resul
 }
 
 /// The frontend reports the sprite's opaque bounding box after every paint.
+///
+/// The calling window identifies itself, so the overlay and the onboarding flow
+/// each drive their own click-through state without being able to touch the
+/// other's.
 #[tauri::command]
-fn set_hit_rect(interaction: tauri::State<'_, Interaction>, x: f64, y: f64, width: f64, height: f64) {
-    interaction.set_hit_rect(HitRect { x, y, width, height });
+fn set_hit_rect(
+    window: WebviewWindow,
+    interactions: tauri::State<'_, Interactions>,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) {
+    if let Some(interaction) = interactions.for_label(window.label()) {
+        interaction.set_hit_rects(vec![HitRect { x, y, width, height }]);
+    }
 }
 
 #[tauri::command]
-fn set_drag(interaction: tauri::State<'_, Interaction>, active: bool) {
-    interaction.set_drag_lock(active);
+fn set_drag(app: tauri::AppHandle, window: WebviewWindow, active: bool) {
+    if let Some(interaction) = app.state::<Interactions>().for_label(window.label()) {
+        interaction.set_drag_lock(active);
+    }
+    // Grabbing the pet during the graduation walk stops the walk. The user's
+    // hand always wins over an animation.
+    if active {
+        app.state::<onboarding::FlowState>().cancel_walk();
+    }
 }
 
 #[tauri::command]
@@ -239,10 +260,11 @@ pub fn run() {
                 .build(),
         )
         .manage(AppState(Mutex::new(persisted)))
-        .manage(Interaction::default())
+        .manage(Interactions::default())
         .manage(Status::default())
         .manage(ConsoleState::default())
         .manage(keytap::KeyTap::default())
+        .manage(onboarding::FlowState::default())
         .invoke_handler(tauri::generate_handler![
             load_overlay_state,
             move_overlay,
@@ -269,6 +291,18 @@ pub fn run() {
             set_keytap_enabled,
             keytap_enabled,
             notify_native,
+            onboarding::onboarding_open,
+            onboarding::onboarding_heartbeat,
+            onboarding::claude_code_installed,
+            onboarding::onboarding_focus,
+            onboarding::onboarding_step,
+            onboarding::onboarding_finish,
+            onboarding::onboarding_overlay_frame,
+            onboarding::tutorial_event,
+            onboarding::quest_notifications,
+            onboarding::quest_accessibility,
+            onboarding::open_privacy_settings,
+            onboarding::set_hit_rects,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.
@@ -303,7 +337,29 @@ pub fn run() {
 
             tray::build(app.handle())?;
             bus::spawn(app.handle().clone());
-            overlay::spawn_hit_test_loop(app.handle().clone(), OVERLAY_LABEL.to_string());
+
+            let interactions = app.state::<Interactions>();
+            overlay::spawn_hit_test_loop(
+                app.handle().clone(),
+                OVERLAY_LABEL.to_string(),
+                interactions.overlay.clone(),
+            );
+            overlay::spawn_hit_test_loop(
+                app.handle().clone(),
+                onboarding::ONBOARDING_LABEL.to_string(),
+                interactions.onboarding.clone(),
+            );
+
+            onboarding::spawn_watchdog(app.handle().clone());
+
+            // The hiring process runs on a fresh install and never again unless
+            // asked for. It is the only thing that ever requests a permission,
+            // which is what keeps launch itself dialog-free (HANDOFF §7).
+            if !app.state::<AppState>().0.lock().map(|s| s.onboarded).unwrap_or(true) {
+                if let Err(err) = onboarding::onboarding_open(app.handle().clone()) {
+                    eprintln!("[pixelpal] could not start onboarding: {err}");
+                }
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

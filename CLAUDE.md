@@ -20,6 +20,12 @@ The app is dock-less (`LSUIElement` + `ActivationPolicy::Accessory`), so in dev 
 only in-app quit is **right-click the pet** (debug builds only, see `is_debug`).
 The tray menu replaces this in M2.
 
+Three windows, all borderless and transparent: `overlay` (the pet), `console`
+(the pixel consoles), `onboarding` (the hiring process, full-screen). The
+overlay and onboarding windows are both click-through except where they report
+hit-rects — see `overlay.rs`. Onboarding runs once on a fresh install
+(`state.onboarded`) and is replayable from the tray.
+
 ## Environment constraint — screen capture is blind (read before verifying UI)
 
 **Warp has not been restarted since Screen Recording + audio permissions were granted, so `screencapture` cannot see the PixelPal overlay window.** It captures the desktop and ordinary windows but silently omits the always-on-top overlay, which looks exactly like "the pet isn't rendering."
@@ -36,9 +42,10 @@ After the Warp restart, re-verify with a real capture: overlay visible bottom-ri
 
 ```
 ui/            index.html, style.css, main.js (overlay entry), companion.js (sprite runtime),
-               sprites.js (VERBATIM — never modify)
+               sprites.js (VERBATIM — never modify),
+               console.html/js (pixel consoles), onboarding.html/js (the hiring process)
 src-tauri/     Rust: lib.rs (commands + setup), overlay.rs (click-through hit-testing),
-               state.rs (state.json persistence)
+               state.rs (state.json persistence), onboarding.rs (the hiring process)
 scripts/       gen-icon.mjs — renders the app icon from sprites.js, zero deps
 docs/          HANDOFF-CLAUDE-CODE.md, HANDOVER.md, KICKOFF-PROMPT.md, ARCHITECTURE.md
 docs/demo/     Self-contained HTML prototypes (chat + onboarding) — behavioral source of truth

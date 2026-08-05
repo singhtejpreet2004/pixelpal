@@ -175,7 +175,7 @@ end tell"#,
 }
 
 /// AppleScript string literals only need these two escaped.
-fn escape_applescript(text: &str) -> String {
+pub(crate) fn escape_applescript(text: &str) -> String {
     text.replace('\\', r"\\").replace('"', "\\\"")
 }
 

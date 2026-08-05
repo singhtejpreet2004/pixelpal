@@ -45,6 +45,16 @@ const DANCE_STEPS = [
   { frame: 2, lift: 4 },
 ];
 
+/**
+ * The walk home at the end of onboarding (HANDOFF §7 step 6: "walks — land
+ * frames 4-6 reused as steps — to the saved corner").
+ *
+ * Same discipline as the dance: sprites.js has no walk cycle and is frozen, so
+ * this borrows the three post-touchdown frames of `land`, where the canopy is
+ * gone and the legs are already moving under the body.
+ */
+const WALK_FRAMES = [3, 4, 5];
+
 export class Companion {
   /**
    * @param {HTMLCanvasElement} canvas the 128x128 sprite canvas
@@ -91,6 +101,8 @@ export class Companion {
       drawIdle(ctx, who, frame % BLINK_PERIOD === BLINK_PERIOD - 1, CELL);
     } else if (this.mode === 'land') {
       drawFrame(ctx, who, 'land', Math.min(LOOP_FRAMES - 1, frame), CELL);
+    } else if (this.mode === 'walk') {
+      drawFrame(ctx, who, 'land', WALK_FRAMES[frame % WALK_FRAMES.length], CELL);
     } else if (this.mode === 'dance') {
       const step = DANCE_STEPS[frame % DANCE_STEPS.length];
       ctx.save();

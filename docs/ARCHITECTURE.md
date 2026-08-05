@@ -314,3 +314,194 @@ to end someone's session.
 `strike` takes the prompt text from the frontend rather than keeping a copy in
 Rust, so `ui/characters.js` remains the only place the companion's words live.
 Rust decides only whether it may type, and how.
+
+## M5 — weapons (part 2: the global key tap)
+
+### The tap is listen-only, opt-in, and fails loudly
+
+The keystroke hop needs per-event fidelity, so it is a real `CGEventTap` rather
+than AX polling — HANDOFF §3a is explicit that the per-event timing is what
+sells the animation. Three consequences shaped `keytap.rs`:
+
+- **It is off until asked for.** A pet that watches your keyboard has to be a
+  choice, so `keytap_enabled` starts false and the tray explains what the tap
+  does *before* macOS is asked for anything.
+- **Failure is the permission check.** macOS gives no API for "do I have Input
+  Monitoring"; it simply refuses to create the tap. So `start()` waits briefly
+  on a channel: an immediate error means no permission, and a timeout means the
+  run loop is up and spinning. That refusal is the only honest signal available,
+  and it is surfaced to the user rather than swallowed.
+- **It runs on its own run loop.** A tap must be serviced by a run loop, and
+  servicing it on the main one would freeze the UI.
+
+The handler reads *which* key was pressed and never what was written, and
+nothing leaves the machine.
+
+## M6 — notifications + retro SFX
+
+### All four notification channels, with macOS as the authority on Focus
+
+HANDOFF §4 asks for bubble, animation, sound and a native banner. The first
+three are local to the overlay; the banner is handed to macOS, which is the only
+thing that actually knows the user's Focus rules. PixelPal reads
+`DoNotDisturb/DB/Assertions.json` as a *best-effort hint* to pull back its own
+alert sound when a Focus mode is on — but it never uses that to suppress the
+banner itself. Not knowing is the common case, and guessing wrong in the
+suppressing direction loses the user a notification they asked for.
+
+### Permission is requested on first use, not at launch
+
+`notify::post` asks for authorization the first time something wants to notify.
+A refusal is remembered by macOS, not by us, so there is no local "denied" flag
+to drift out of date.
+
+### Sounds are generated, not sampled
+
+`scripts/gen-sounds.mjs` writes every `.wav` from a documented preset, so the
+audio has the same property as the art: it is regenerable from source in the
+repo, with no third-party asset licensing to track.
+
+## M7 — onboarding: the hiring process
+
+### The drop is the real pet, on the real desktop
+
+The prototype fakes a desktop with a gradient and animates a canvas companion.
+Here the thing that parachutes in is the actual overlay window. That is the
+whole point of the step: before the user is asked to grant anything, they see
+*where this lives on their own screen*. It also means the flow needs no
+companion of its own — every beat is an instruction sent to the overlay over one
+`pixelpal://onboarding` channel, in a `verb:payload` shape that keeps Rust a
+plain string relay with no knowledge of the companion's vocabulary.
+
+### The flow window is click-through, like the overlay
+
+Onboarding covers the whole display so its cards can sit anywhere, but the
+sparring lesson teaches poking, arming, striking and dragging *the real pet*
+underneath it. So the window reuses `overlay.rs`'s cursor-polling
+click-through, reporting the rects of whatever cards are currently visible.
+
+This is why `Interaction` grew from one rect to a list, and why the two windows
+each own an instance (`Interactions`, dispatched by window label): the flow's
+clickable areas are genuinely disjoint — a card in the middle of the screen and
+the step dots in a corner — and their union would swallow half the desktop.
+Sparring against a mock pet would only ever teach the mock pet.
+
+### The mock permission dialogs are gone
+
+The prototype simulated macOS's dialogs because it could not show real ones. Now
+macOS shows its own, so simulating a success would be a lie. Each quest runs the
+real action and reports what really happened, including a fourth outcome the
+prototype had no need for — `✗ denied`, distinct from `– skipped` — with an
+OPEN SETTINGS button, because macOS shows its Accessibility prompt only once and
+a second refusal is silent.
+
+Accessibility cannot be queried without also being requested, so it is probed
+with the most harmless System Events call there is. Accessibility and Input
+Monitoring share one card because they buy one feature between them: the whip
+typing into the terminal, and a bare W reaching the pet from another app.
+
+### The graduation summary is assembled, not asserted
+
+The prototype could end with "Hooks installed, MCP linked" unconditionally
+because nothing was really installed. That line has to be true here, so it is
+built from what the quests actually did — and names what is still pending, with
+a pointer to the tray. Every quest is skippable and individually re-runnable
+from the tray afterwards, so a skip costs nothing permanently.
+
+### Sparring cannot have consequences
+
+Tutorial mode makes two changes, both so a lesson cannot do damage: a strike is
+played out locally instead of typing into the user's live Claude Code session
+(HANDOFF §7 asks for a sandbox echo, not a live prompt), and the practice drag
+is a rehearsal that is never written to state.json. "Drag me somewhere I look
+employed" is a demonstration, not a decision about where the pet lives — which
+is exactly what makes the walk home at graduation meaningful.
+
+### The walk home and the pulse reuse what exists
+
+`walk` borrows `land` frames 4–6, where the canopy is gone and the legs are
+already moving, on the same principle as M2's `celebrate` — sprites.js stays
+frozen, and choreography happens by choosing frames. The menu-bar pulse flips
+the tray icon into template mode and back, so the character's colours drop out
+and return without a second set of face assets.
+
+### The flow is one-time by a flag, not by a marker file
+
+`onboarded` lives in state.json beside everything else. Quitting mid-flow leaves
+it false, so an interrupted hiring process resumes on the next launch rather
+than being lost.
+
+### Launching Claude Code is best-effort and says so
+
+AppleScript's `do script` is the only way to put a command into a *new* terminal
+session, and only Terminal and iTerm implement it. Those two are driven
+directly; anything else falls back to Terminal, which every Mac has. The result
+message names which app was used rather than silently doing something the user
+did not expect, and a terminal that will not open is never a reason to fail
+graduation.
+
+### Hardening a window that owns the whole screen
+
+The flow covers the display, sits above everything, has no title bar, and the
+app has no dock icon. That combination means a wedged frontend is not a cosmetic
+bug — it is a desktop the user cannot click. Four things guard it:
+
+- **The boot screen starts hidden** and is revealed by JavaScript. A script that
+  never boots therefore leaves a *transparent* window, not an opaque black one.
+  The failure mode is "nothing happened", not "my screen went black".
+- **Escape always ends the flow**, from any step, matching the console window.
+- **A heartbeat and a watchdog.** The page pings once a second. After four
+  seconds of silence Rust drops the flow's interactive regions — the cursor gets
+  the screen back — and after fifteen it hides the window entirely, deliberately
+  *without* marking onboarding complete, because a flow that died is one to
+  retry rather than one to record as finished.
+- **Finishing cannot fail.** `onboarding_finish` hides the window before it
+  persists anything; a failed disk write is logged, never returned. A full disk
+  is a reason to re-run the hiring process, never a reason to trap someone.
+
+### The flow owns the pet while it is running
+
+Quest 1 installs the hooks, so a Claude Code session in another window starts
+pushing `think` / `work` / `session_start` events into the middle of the
+paperwork. A pet that re-parachutes during quest 3, or looks busy when the card
+says it should look nervous, reads as broken — so hook-driven animation is
+suppressed for the duration of the flow. Notifications still go out; only the
+animation defers.
+
+### Sparring takes its keyboard focus back
+
+Clicking the pet can hand key focus to the overlay, and the next exercise is
+"press W". The system-wide key tap covers that from anywhere, but Input
+Monitoring is the quest most likely to be skipped — so the flow re-focuses
+itself after every sparring interaction, rate-limited so a refusal cannot become
+a focus fight. Without this, skipping quest 3 could leave an exercise that is
+silently impossible to complete.
+
+### The walk home yields to the user
+
+Grabbing the pet mid-stroll cancels the walk (`set_drag` sets the flag). Nothing
+feels worse than a window fighting the cursor that is holding it. The animation
+hold is capped just above the walk's own maximum, so a lost "arrived" event
+costs a second of unresponsiveness rather than a minute.
+
+### PixelPal requires Claude Code, not the Claude desktop app
+
+The push half is hooks in `~/.claude/settings.json` — a Claude Code CLI feature
+with no desktop-app equivalent — and the MCP server is registered by shelling
+out to `claude mcp add`. The injector types into a terminal; `kill_session`
+targets a tmux pane. None of that has meaning for the desktop app.
+
+Someone with only the desktop app could otherwise complete the entire hiring
+process, granting Accessibility and Input Monitoring on the way, and end up with
+a pet that never reacts. So the boot screen checks for the `claude` binary and
+says plainly what is missing *before* the first permission is requested.
+
+### Handing off to the terminal is checked, not hoped
+
+`launch_claude` locates the CLI first and scripts its absolute path, because a
+GUI app's `PATH` is not the user's shell `PATH` — a bare `claude` is the classic
+way this hand-off dies silently in a window the user has already stopped
+watching. `TERM_PROGRAM` is unset entirely for a bundled `.app`, so a running
+iTerm is preferred before falling back to Terminal. And because the first launch
+also triggers a macOS Automation prompt, the countdown is cancellable from the
+graduation card and the card says the prompt is coming.

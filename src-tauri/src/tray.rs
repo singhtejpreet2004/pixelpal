@@ -128,6 +128,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let mcp_item = MenuItem::with_id(app, "mcp:install", "Install MCP server…", true, None::<&str>)?;
+    // Every quest is individually re-runnable from the items above; this replays
+    // the whole hiring process, which is the only way to get the tutorial back.
+    let onboarding_item =
+        MenuItem::with_id(app, "onboarding:run", "Run the hiring process again…", true, None::<&str>)?;
     let claude = Submenu::with_id_and_items(
         app,
         "claude",
@@ -138,6 +142,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             &remove,
             &PredefinedMenuItem::separator(app)?,
             &mcp_item,
+            &PredefinedMenuItem::separator(app)?,
+            &onboarding_item,
         ],
     )?;
 
@@ -225,6 +231,7 @@ fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
         "hooks:install" => install_hooks(app),
         "hooks:remove" => remove_hooks(app),
         "mcp:install" => install_mcp(app),
+        "onboarding:run" => run_onboarding(app),
         _ => {
             if let Some(character) = id.strip_prefix("character:") {
                 select_character(app, character);
@@ -261,6 +268,27 @@ pub fn select_character(app: &AppHandle, character: &str) {
     let ids: Vec<String> = CHARACTERS.iter().map(|c| format!("character:{}", c.key)).collect();
     set_checked_in_submenu(app, "characters", &format!("character:{character}"), &ids);
     let _ = app.emit(EVENT_CHARACTER, character);
+}
+
+/// Flashes the menu-bar icon once, at graduation (HANDOFF §7 step 6).
+///
+/// Implemented by flipping the icon into template mode and back rather than by
+/// adding a second set of face assets: a template icon is drawn as a monochrome
+/// silhouette tinted by the system, so the character's colours drop out and
+/// return, which is exactly the "look up here" blink the step asks for.
+pub fn pulse(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("pixelpal") else { return };
+    let _ = tray.set_icon_as_template(true);
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(220));
+        let _ = app.clone().run_on_main_thread(move || {
+            if let Some(tray) = app.tray_by_id("pixelpal") {
+                let _ = tray.set_icon_as_template(false);
+            }
+        });
+    });
 }
 
 fn toggle_mute(app: &AppHandle) {
@@ -317,6 +345,15 @@ fn toggle_keytap(app: &AppHandle) {
                 }
             }
         });
+}
+
+/// Replays the hiring process. Nothing is reset first — quests the user already
+/// granted simply report themselves as granted, so a replay is a tour rather
+/// than a re-interrogation.
+fn run_onboarding(app: &AppHandle) {
+    if let Err(err) = crate::onboarding::onboarding_open(app.clone()) {
+        notify(app, "Could not start the hiring process", &err);
+    }
 }
 
 fn persist_keytap(app: &AppHandle, enabled: bool) {
