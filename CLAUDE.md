@@ -16,9 +16,10 @@ cargo clippy  --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test    --manifest-path src-tauri/Cargo.toml
 ```
 
-The app is dock-less (`LSUIElement` + `ActivationPolicy::Accessory`), so in dev the
-only in-app quit is **right-click the pet** (debug builds only, see `is_debug`).
-The tray menu replaces this in M2.
+The app is dock-less (`LSUIElement` + `ActivationPolicy::Accessory`), so it has no
+dock icon and no app menu: **quit from the tray** ("Quit PixelPal", ⌘Q while the
+menu is open). Right-clicking the pet does nothing — the WebView context menu is
+suppressed.
 
 Three windows, all borderless and transparent: `overlay` (the pet), `console`
 (the pixel consoles), `onboarding` (the hiring process, full-screen). The

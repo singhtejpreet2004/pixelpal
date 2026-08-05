@@ -4,6 +4,67 @@ The build brief (`HANDOFF-CLAUDE-CODE.md`) carries the *why* behind every
 top-level decision. This file carries those whys forward as they are actually
 implemented, plus every ambiguity resolved during the build.
 
+## How to read this document
+
+This document is organised **by milestone** (M1 → M7, then a closing section on
+bugs found in real use), in the order the app was built. It is a decision
+record, not a reference manual: each section says *why* something was built the
+way it was, not only *what* was built. Where the code and the reasoning ever
+disagree, the reasoning is the part worth keeping — it is meant to survive
+refactors, rewrites and file moves, so that a future change can be made knowing
+which constraint it is about to trade away.
+
+Read it top to bottom for the story of the app, or jump to a milestone for the
+constraints that shaped one subsystem. The diagrams are illustrations of the
+prose next to them; the prose is authoritative.
+
+## Contents
+
+- [System overview](#system-overview)
+- [M1 — overlay window + sprite runtime](#m1--overlay-window--sprite-runtime)
+- [M2 — state machine + menu bar](#m2--state-machine--menu-bar)
+- [M3 — Claude Code hooks integration](#m3--claude-code-hooks-integration)
+- [M4 — MCP server](#m4--mcp-server)
+- [M5 — weapons (part 1: consoles, strike, injection)](#m5--weapons-part-1-consoles-strike-injection)
+- [M5 — weapons (part 2: the global key tap)](#m5--weapons-part-2-the-global-key-tap)
+- [M6 — notifications + retro SFX](#m6--notifications--retro-sfx)
+- [M7 — onboarding: the hiring process](#m7--onboarding-the-hiring-process)
+- [The whip, after real use](#the-whip-after-real-use)
+
+## System overview
+
+Three WebView windows sit on top of one Rust core. Everything that wants to
+drive the pet — hooks, MCP, the tray — arrives on a single unix socket, and the
+mode machine that decides what the pet does lives in the overlay's WebView.
+
+```mermaid
+flowchart LR
+    CLI["Claude Code CLI"]
+    EMIT["pixelpal-emit shim"]
+    MCPB["pixelpal-mcp stdio server"]
+    BUS["bus.rs — unix socket at /tmp/pixelpal.sock"]
+    CORE["Rust core — state.rs, status.rs, tray.rs, overlay.rs, injector.rs, keytap.rs, notify.rs"]
+    OVL["overlay window — companion.js, machine.js"]
+    CON["console window — character, weapon, info"]
+    ONB["onboarding window — the hiring process"]
+    TERM["user terminal or tmux pane"]
+
+    CLI -->|hook fires| EMIT
+    EMIT -->|one JSON line, fire and forget| BUS
+    CLI <-->|JSON-RPC over stdio| MCPB
+    MCPB -->|tool call| BUS
+    BUS -->|status reply| MCPB
+    BUS <--> CORE
+    CORE -->|Tauri events| OVL
+    CORE --> CON
+    CORE --> ONB
+    OVL -->|hit rects, mood, armed, poke and strike counts| CORE
+    CON --> CORE
+    ONB --> CORE
+    CORE -->|typed prompt, Ctrl-C| TERM
+    TERM --- CLI
+```
+
 ## M1 — overlay window + sprite runtime
 
 ### The overlay is one transparent window, larger than the pet
@@ -29,6 +90,29 @@ onto the main thread via `run_on_main_thread` — those APIs are main-thread-onl
 
 A `drag_lock` flag forces the window interactive for the duration of a drag, so
 a fast pointer cannot outrun the window and drop the gesture.
+
+```mermaid
+flowchart TD
+    WHY["Why poll at all: once ignore-cursor-events is on,<br/>the WebView receives no mouse events,<br/>so it can never see the cursor come back"]
+
+    PAINT["canvas paints, every 150 ms"] --> ALPHA["scan alpha for the opaque bounding box"]
+    ALPHA --> CMD["set_hit_rects command"]
+    CMD --> STATE["Interaction state in overlay.rs"]
+
+    TICK["Rust poll loop, every 33 ms"] --> LOCK{"drag lock held?"}
+    LOCK -->|yes| KEEP["window stays interactive"]
+    LOCK -->|no| IN{"cursor inside any hit rect?"}
+    STATE --> IN
+    IN -->|yes| KEEP
+    IN -->|no| IGN["window should ignore the cursor"]
+
+    KEEP --> CH{"different from last tick?"}
+    IGN --> CH
+    CH -->|no| NOP["do nothing — no AppKit call"]
+    CH -->|yes| SET["run_on_main_thread → set_ignore_cursor_events"]
+
+    WHY -.-> TICK
+```
 
 ### Drag is manual, not `startDragging()`
 
@@ -95,6 +179,47 @@ mode set mid-tick renders frame 0, matching the prototype's ordering exactly.
 `setBusy`/`clearBusy` already exist for the hook events M3 will deliver, and
 `noteKeystroke()` implements the keycap hop that M5's global key tap will drive.
 
+The modes, and the edges that matter. Rare edges are elided: `held` is
+reachable from any mode via a drag, `sleep` wakes on any input at all, and a
+character switch re-enters `land` from anywhere.
+
+```mermaid
+stateDiagram-v2
+    [*] --> land
+    land --> idle: 7 ticks, then the hello line
+
+    idle --> hop: keystroke
+    hop --> idle: 900 ms without a key
+    idle --> irr: two pokes inside 1300 ms
+    irr --> idle: 1800 ms since the last poke
+    idle --> break: idled 14-34 s
+    break --> idle: after 4800 ms
+    idle --> sleep: idled past sleepDelay
+    sleep --> idle: any input
+    idle --> held: drag begins
+    held --> idle: dropped
+
+    idle --> think: prompt
+    think --> work: tool_start
+    work --> think: tool_end
+    think --> idle: done
+    idle --> scared: weapon armed
+    scared --> idle: disarmed, or 5 s auto-disarm
+
+    idle --> dance: celebrate
+    dance --> idle: after 2400 ms
+    idle --> freak: error, or a landed strike
+    freak --> idle: after 1200-1500 ms
+
+    note right of idle
+      idle here means the resting mode:
+      the busy mode while Claude works,
+      scared while a weapon is armed,
+      otherwise idle. A one-shot hold
+      outranks every idle behaviour.
+    end note
+```
+
 ### Every launch is a parachute drop
 
 The prototype opens in `land`, and so does the overlay: the pet drops in, plays
@@ -156,6 +281,28 @@ echo '{"event":"prompt"}' | nc -U /tmp/pixelpal.sock
 `/tmp` is world-writable, so the socket is chmod 0600 — otherwise any local user
 could drive your companion. A socket left behind by a crash is cleared before
 binding, since otherwise `bind()` would fail with EADDRINUSE forever.
+
+One hook, end to end:
+
+```mermaid
+sequenceDiagram
+    participant CC as Claude Code
+    participant EM as pixelpal-emit
+    participant BUS as bus.rs
+    participant APP as Tauri core
+    participant MA as machine.js
+    participant CO as companion.js
+
+    CC->>EM: runs the hook command, payload on stdin
+    EM->>EM: upgrade tool_end to error when the tool result says it failed
+    EM->>BUS: one JSON line on the socket
+    EM-->>CC: exits 0, about 2.75 ms, never fails the session
+    BUS->>APP: forward as the hook Tauri event
+    APP->>MA: applyHookEvent
+    MA->>MA: setBusy, celebrate, attention or panic
+    MA->>CO: setMode
+    CO-->>CO: next 150 ms tick paints the new animation
+```
 
 ### The shim's job is to get out of the way
 
@@ -226,6 +373,34 @@ either an event (`{"event": …}`, forwarded to the overlay) or a query
 That keeps a single socket serving both directions rather than growing a second
 channel.
 
+```mermaid
+sequenceDiagram
+    participant CL as Claude
+    participant MC as pixelpal-mcp
+    participant BUS as bus.rs
+    participant ST as Status, in Rust
+    participant OV as overlay
+
+    CL->>MC: tools/call say
+    MC->>BUS: JSON line, event mcp
+    alt switch_character or set_effort
+        BUS->>ST: apply, and move tray icon plus state.json with it
+    else every other tool
+        BUS->>OV: forward to the mode machine
+        OV-->>OV: animate
+    end
+    MC-->>CL: tool result
+
+    Note over OV,ST: the overlay pushes mood and armed weapon<br/>to Rust on every change, deduplicated
+
+    CL->>MC: tools/call get_companion_status
+    MC->>BUS: JSON line, query status
+    BUS->>ST: take — reading the delta counters clears them
+    ST-->>BUS: mood, armed, effort, pokes and strikes since last asked
+    BUS-->>MC: one JSON line back on the same connection
+    MC-->>CL: tool result
+```
+
 ### Status lives in Rust, the mode machine lives in the WebView
 
 MCP asks Rust, but the modes are the frontend's. So the overlay pushes its mood
@@ -293,6 +468,27 @@ tmux is preferred because it is the one path that identifies the target with
 certainty — a named pane running `claude`, found by checking
 `pane_current_command` and then walking each pane's process tree, since `claude`
 is often a node process whose command name does not say so.
+
+The cascade, with what happens at each failure:
+
+```mermaid
+flowchart TD
+    HIT["a strike lands"] --> GATE{"injection enabled<br/>and consent given?"}
+    GATE -->|no| STOP["nothing is typed —<br/>the strike still plays visually"]
+    GATE -->|yes| TMUX{"a tmux pane running claude?"}
+
+    TMUX -->|found| SEND["tmux send-keys -l, then Enter"]
+    SEND --> D1["delivered: tmux"]
+    SEND -->|send fails| CLIP
+
+    TMUX -->|no tmux, or no such pane| TGT{"a target app captured<br/>when the weapon was armed?"}
+    TGT -->|none, or the target is PixelPal itself| CLIP
+    TGT -->|yes| AX["activate by bundle id,<br/>assert it is frontmost,<br/>then keystroke and Return"]
+    AX -->|frontmost check passes| D2["delivered: accessibility, named app"]
+    AX -->|not frontmost, or permission refused| CLIP
+
+    CLIP["copy the text to the clipboard"] --> D3["delivered: clipboard —<br/>the user is told to paste"]
+```
 
 `kill_claude_session` (THE GUN) deliberately supports **only** the tmux path.
 Without tmux we decline rather than guess at a `claude` process and risk killing
@@ -372,6 +568,30 @@ whole point of the step: before the user is asked to grant anything, they see
 companion of its own — every beat is an instruction sent to the overlay over one
 `pixelpal://onboarding` channel, in a `verb:payload` shape that keeps Rust a
 plain string relay with no knowledge of the companion's vocabulary.
+
+The whole hiring process. Steps marked *macOS prompt* are the ones where a real
+system dialog appears; the rest touch only PixelPal's own files or the Claude
+Code CLI.
+
+```mermaid
+flowchart TD
+    BOOT["boot — checks the claude binary is installed<br/>before asking for anything"] --> DROP["drop — the real overlay parachutes<br/>onto the real desktop"]
+    DROP --> CAST["casting call — pick a character"]
+    CAST --> Q1["quest 1 — install hooks<br/>into ~/.claude/settings.json"]
+    Q1 --> Q2["quest 2 — notifications<br/>macOS prompt"]
+    Q2 --> Q3["quest 3 — accessibility and input monitoring<br/>macOS prompt, shown only once"]
+    Q3 --> Q4["quest 4 — register the MCP server<br/>via claude mcp add"]
+    Q4 --> SPAR["sparring — poke, arm, strike, drag<br/>against the real pet, in tutorial mode"]
+    SPAR --> GRAD["graduation — summary assembled from<br/>what the quests actually did"]
+    GRAD --> WALK["walk home to the saved corner"]
+    WALK --> LAUNCH["optional: launch Claude Code in a terminal<br/>macOS Automation prompt"]
+    LAUNCH --> DONE["onboarded = true in state.json"]
+
+    Q2 -->|skipped or denied| Q3
+    Q3 -->|skipped or denied| Q4
+    ESC["Escape, from any step"] -.->|"closes the window, onboarded stays false, so it returns next launch"| BOOT
+    GRAD -->|SKIP ALL| DONE
+```
 
 ### The flow window is click-through, like the overlay
 

@@ -54,7 +54,7 @@ const DEFAULTS = {
 };
 
 /**
- * The nine one-shots the companion plays. Keep this table and
+ * The ten one-shots the companion plays. Keep this table and
  * `sounds/GENERATE.md` in sync — the doc is the human-readable half.
  */
 const PRESETS = {
