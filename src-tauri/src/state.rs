@@ -38,6 +38,10 @@ pub struct PersistedState {
     /// Set once the user has agreed to the first strike. Until then, striking
     /// asks before it types anything anywhere.
     pub injection_confirmed: bool,
+    /// The system-wide key tap: bare W quick-draws, and every keystroke makes
+    /// the pet hop. Off until asked for — it needs Input Monitoring, and a
+    /// keyboard-aware pet has to be opt-in (HANDOFF §3a).
+    pub keytap_enabled: bool,
 }
 
 impl Default for PersistedState {
@@ -48,6 +52,7 @@ impl Default for PersistedState {
             sound_muted: false,
             injection_enabled: true,
             injection_confirmed: false,
+            keytap_enabled: false,
         }
     }
 }

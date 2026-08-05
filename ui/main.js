@@ -23,6 +23,8 @@ const EVENT_ARM = 'pixelpal://arm';
 const EVENT_MUTE = 'pixelpal://mute';
 const EVENT_HOOK = 'pixelpal://hook';
 const EVENT_MCP = 'pixelpal://mcp';
+const EVENT_KEYSTROKE = 'pixelpal://keystroke';
+const EVENT_QUICKDRAW = 'pixelpal://quickdraw';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
@@ -310,6 +312,15 @@ async function confirmKill() {
   });
 }
 
+/** Arms the last weapon, or cycles to the next one if already armed. */
+function quickDraw() {
+  const next = machine.armed
+    ? WEAPON_KEYS[(WEAPON_KEYS.indexOf(machine.armed) + 1) % WEAPON_KEYS.length]
+    : lastWeapon;
+  lastWeapon = next;
+  machine.arm(next);
+}
+
 // ---------- boot ----------
 
 async function boot() {
@@ -363,18 +374,20 @@ async function boot() {
   // lives in the tray now, so right-clicking the pet does nothing at all.
   document.addEventListener('contextmenu', (event) => event.preventDefault());
 
-  // W quick-draws the last weapon, then cycles. This only fires while the
-  // overlay has key focus; the system-wide tap needs Input Monitoring and is
-  // wired separately.
+  // W quick-draws the last weapon, then cycles. This path only fires while the
+  // overlay itself has key focus, which it almost never does — the click-through
+  // overlay is deliberately non-focusable. The system-wide tap below is the one
+  // that makes bare W work from your terminal.
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'w' && event.key !== 'W') return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const next = machine.armed
-      ? WEAPON_KEYS[(WEAPON_KEYS.indexOf(machine.armed) + 1) % WEAPON_KEYS.length]
-      : lastWeapon;
-    lastWeapon = next;
-    machine.arm(next);
+    quickDraw();
   });
+
+  // The opt-in key tap (Input Monitoring): every keystroke bounces the pet on
+  // its keycap, and a bare W reaches through from whatever app you are typing in.
+  await listen(EVENT_KEYSTROKE, () => machine.noteKeystroke());
+  await listen(EVENT_QUICKDRAW, () => quickDraw());
 }
 
 boot().catch(reportError);

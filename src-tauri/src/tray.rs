@@ -150,6 +150,14 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         is_autostart_enabled(app),
         None::<&str>,
     )?;
+    let keytap = CheckMenuItem::with_id(
+        app,
+        "keytap",
+        "Keyboard-aware (hop + W quick-draw)",
+        true,
+        app.state::<crate::keytap::KeyTap>().is_running(),
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quit PixelPal", true, Some("Cmd+Q"))?;
 
     let menu = Menu::with_items(
@@ -163,6 +171,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             &claude,
             &PredefinedMenuItem::separator(app)?,
             &mute,
+            &keytap,
             &autostart,
             &PredefinedMenuItem::separator(app)?,
             &quit,
@@ -211,6 +220,7 @@ fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
         "quit" => app.exit(0),
         "show" => toggle_overlay(app),
         "mute" => toggle_mute(app),
+        "keytap" => toggle_keytap(app),
         "autostart" => toggle_autostart(app),
         "hooks:install" => install_hooks(app),
         "hooks:remove" => remove_hooks(app),
@@ -264,6 +274,58 @@ fn toggle_mute(app: &AppHandle) {
         guard.sound_muted
     };
     let _ = app.emit(EVENT_MUTE, muted);
+}
+
+/// The key tap watches every keystroke you make, so switching it on is
+/// explained before macOS is asked for anything, and the checkbox snaps back if
+/// Input Monitoring is not granted.
+fn toggle_keytap(app: &AppHandle) {
+    let tap = app.state::<crate::keytap::KeyTap>();
+    if tap.is_running() {
+        tap.stop();
+        persist_keytap(app, false);
+        set_checked(app, "keytap", false);
+        return;
+    }
+
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    let app = app.clone();
+    app.clone()
+        .dialog()
+        .message(
+            "The companion can hop along while you type and quick-draw a weapon when you press \
+             W — but only if PixelPal may watch the keyboard system-wide.\n\nIt is listen-only: \
+             it reads which key was pressed, never what you wrote, and nothing leaves your \
+             machine. macOS will ask you to grant Input Monitoring.",
+        )
+        .title("Let PixelPal see your keystrokes?")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom("Turn on".into(), "Not now".into()))
+        .show(move |confirmed| {
+            if !confirmed {
+                set_checked(&app, "keytap", false);
+                return;
+            }
+            match app.state::<crate::keytap::KeyTap>().start(app.clone()) {
+                Ok(()) => {
+                    persist_keytap(&app, true);
+                    set_checked(&app, "keytap", true);
+                }
+                Err(err) => {
+                    set_checked(&app, "keytap", false);
+                    notify(&app, "Input Monitoring needed", &err);
+                }
+            }
+        });
+}
+
+fn persist_keytap(app: &AppHandle, enabled: bool) {
+    let state = app.state::<AppState>();
+    let Ok(mut guard) = state.0.lock() else { return };
+    guard.keytap_enabled = enabled;
+    if let Err(err) = guard.save() {
+        eprintln!("[pixelpal] could not persist the key tap setting: {err}");
+    }
 }
 
 /// Editing ~/.claude/settings.json is the user's file, not ours — so it is

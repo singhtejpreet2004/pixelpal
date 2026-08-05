@@ -8,6 +8,7 @@ mod bus;
 mod console;
 mod hooks;
 mod injector;
+mod keytap;
 mod mcp;
 mod overlay;
 mod state;
@@ -147,6 +148,32 @@ fn set_effort_level(status: tauri::State<'_, Status>, level: String) {
     status.set_effort(level);
 }
 
+/// Turns the system-wide key tap on or off and remembers the choice.
+///
+/// Enabling can fail: macOS refuses to create the tap until PixelPal has Input
+/// Monitoring, and that refusal is the only way to learn the permission state.
+/// The error text tells the user where to grant it.
+#[tauri::command]
+fn set_keytap_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    let tap = app.state::<keytap::KeyTap>();
+    if enabled {
+        tap.start(app.clone())?;
+    } else {
+        tap.stop();
+    }
+
+    let state = app.state::<AppState>();
+    let mut guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+    guard.keytap_enabled = enabled;
+    guard.save().map_err(|err| err.to_string())?;
+    Ok(enabled)
+}
+
+#[tauri::command]
+fn keytap_enabled(app: tauri::AppHandle) -> bool {
+    app.state::<keytap::KeyTap>().is_running()
+}
+
 #[tauri::command]
 fn injection_settings(app: tauri::AppHandle) -> Result<(bool, bool), String> {
     let state = app.state::<AppState>();
@@ -206,6 +233,7 @@ pub fn run() {
         .manage(Interaction::default())
         .manage(Status::default())
         .manage(ConsoleState::default())
+        .manage(keytap::KeyTap::default())
         .invoke_handler(tauri::generate_handler![
             load_overlay_state,
             move_overlay,
@@ -229,6 +257,8 @@ pub fn run() {
             strike_kill_session,
             set_effort_level,
             injection_settings,
+            set_keytap_enabled,
+            keytap_enabled,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.
@@ -251,6 +281,15 @@ pub fn run() {
             place_window(&window, saved);
 
             console::sync_character(app.handle());
+
+            // Restart the key tap only if the user had switched it on. A silent
+            // failure here is right: the permission may have been revoked since
+            // last launch, and the tray checkbox will show it as off.
+            if app.state::<AppState>().0.lock().map(|s| s.keytap_enabled).unwrap_or(false) {
+                if let Err(err) = app.state::<keytap::KeyTap>().start(app.handle().clone()) {
+                    eprintln!("[pixelpal] key tap not restarted: {err}");
+                }
+            }
 
             tray::build(app.handle())?;
             bus::spawn(app.handle().clone());

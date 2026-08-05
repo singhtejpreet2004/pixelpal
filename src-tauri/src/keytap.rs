@@ -139,7 +139,7 @@ fn run_tap(app: AppHandle, running: Arc<AtomicBool>) -> Result<(), String> {
     // the thread lives, and the tap outlives the source.
     unsafe {
         let loop_source = tap
-            .mach_port()
+            .mach_port
             .create_runloop_source(0)
             .map_err(|()| "could not attach the key tap to a run loop".to_string())?;
         let current = core_foundation::runloop::CFRunLoop::get_current();
