@@ -12,8 +12,20 @@ import { Sfx } from './sfx.js';
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
-/** Pointer travel before a click becomes a drag (matches the demo). */
+/**
+ * When a press becomes a drag rather than a click.
+ *
+ * Travel alone is not enough. At the demo's flat 6 px, ordinary trackpad drift
+ * during a click reclassified the press as a drag — so `onPointerUp` took the
+ * drag branch and the strike silently never happened. That was the "sometimes
+ * clicking while armed does nothing" bug.
+ *
+ * So: a big movement is a drag immediately, and a small one only counts once
+ * the pointer has been held long enough to mean it.
+ */
 const DRAG_THRESHOLD_PX = 6;
+const DRAG_SLOP_PX = 16;
+const DRAG_DWELL_MS = 160;
 /** Don't re-send a hit-rect that moved by less than this. */
 const HIT_RECT_EPSILON = 0.5;
 /** A click landing this soon after a drag is part of the drag, not a poke. */
@@ -27,6 +39,7 @@ const EVENT_MCP = 'pixelpal://mcp';
 const EVENT_KEYSTROKE = 'pixelpal://keystroke';
 const EVENT_QUICKDRAW = 'pixelpal://quickdraw';
 const EVENT_ONBOARDING = 'pixelpal://onboarding';
+const EVENT_KEYTAP = 'pixelpal://keytap';
 
 const canvas = document.getElementById('companion');
 const bubbleElement = document.getElementById('bubble');
@@ -59,6 +72,14 @@ let sfx;
 let lastReported = null;
 /** True while the cursor is over the sprite or its tool row. */
 let hovering = false;
+/**
+ * Whether the system-wide key tap is running.
+ *
+ * When it is, this window's own W handler is redundant — the tap already
+ * delivers W from everywhere, including from here. Running both for one press
+ * arms a weapon and then cycles straight past it.
+ */
+let keytapRunning = false;
 
 /**
  * Onboarding state (M7).
@@ -93,6 +114,10 @@ function renderArmed(weapon) {
   armedChip.classList.toggle('visible', Boolean(weapon));
   if (!weapon) return;
   noteTutorial('weapon');
+  // Remember where a strike should type while the user is still looking at it.
+  // Doing this at arm time rather than at impact is the whole fix: the click
+  // that lands the strike can pull focus to PixelPal (see injector.rs).
+  invoke('capture_injection_target').catch(reportError);
   const ctx = armedChip.getContext('2d');
   ctx.clearRect(0, 0, armedChip.width, armedChip.height);
   drawWeapon(ctx, weapon, 2);
@@ -197,7 +222,13 @@ function onPointerDown(event) {
   // clientX/Y is the offset inside the window; with decorations off the window
   // origin and the viewport origin are the same point, so screen - client is
   // the window's position and needs no round-trip to Rust.
-  grab = { x: event.clientX, y: event.clientY, screenX: event.screenX, screenY: event.screenY };
+  grab = {
+    x: event.clientX,
+    y: event.clientY,
+    screenX: event.screenX,
+    screenY: event.screenY,
+    at: Date.now(),
+  };
   dragging = false;
   machine.wake();
   invoke('set_drag', { active: true }).catch(reportError);
@@ -209,6 +240,8 @@ function onPointerMove(event) {
   if (!dragging) {
     const travelled = Math.hypot(event.screenX - grab.screenX, event.screenY - grab.screenY);
     if (travelled < DRAG_THRESHOLD_PX) return;
+    const deliberate = travelled >= DRAG_SLOP_PX || Date.now() - grab.at >= DRAG_DWELL_MS;
+    if (!deliberate) return;
     dragging = true;
     canvas.classList.add('dragging');
     machine.beginHold();
@@ -531,11 +564,22 @@ async function boot() {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'w' && event.key !== 'W') return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    // Stand down while the global tap is running, or one physical press runs
+    // both paths — arming and then immediately cycling one weapon past what
+    // was asked for.
+    if (keytapRunning) return;
+    // The browser repeats keydown while a key is held; the tap filters its own
+    // auto-repeats, so this path has to filter its own too.
+    if (event.repeat) return;
     quickDraw();
   });
 
   // The opt-in key tap (Input Monitoring): every keystroke bounces the pet on
   // its keycap, and a bare W reaches through from whatever app you are typing in.
+  keytapRunning = await invoke('keytap_enabled').catch(() => false);
+  await listen(EVENT_KEYTAP, (event) => {
+    keytapRunning = Boolean(event.payload);
+  });
   await listen(EVENT_KEYSTROKE, () => machine.noteKeystroke());
   await listen(EVENT_QUICKDRAW, () => quickDraw());
 

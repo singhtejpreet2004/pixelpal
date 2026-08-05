@@ -537,3 +537,54 @@ in it. When Escape marked onboarding complete, one accidental press retired the
 hiring process permanently. Only graduating or explicitly choosing SKIP ALL
 records it as done now; Escape closes the window and leaves it to return on the
 next launch.
+
+## The whip, after real use
+
+Three bugs surfaced the first time someone used the weapons for real. All three
+were in the seam between "the pet reacted" and "something happened".
+
+### The strike types into a named app, not into "whatever is in front"
+
+`keystroke` with no target goes to the frontmost application — and striking the
+companion means *clicking* it, which can bring PixelPal forward. So the prompt
+landed in PixelPal, or in whichever window happened to be forward, and never in
+the session it was meant for. `osascript` exits 0 in that case, so the failure
+reported itself as a success and the clipboard fallback never ran: the one path
+that would have told the user something went wrong was unreachable.
+
+Three changes, each load-bearing:
+
+- **The target is captured when the weapon is armed**, not when it lands.
+  Arming is usually a keypress made while looking at the terminal; the click
+  that lands the strike is the event that steals focus. Arming from the tray
+  (where we are frontmost) does not overwrite a good target with ourselves.
+- **The target is a bundle identifier, not a name.** System Events reports an
+  app's *process* name, which frequently is not a name AppleScript can resolve:
+  Warp's process is called `stable`, and `tell application "stable"` fails with
+  error -1728. `tell application id "dev.warp.Warp-Stable"` works.
+- **The script proves the target came forward before typing.** It activates,
+  then asserts the frontmost bundle id *is* the target, and errors out
+  otherwise. Without a target the Accessibility step is skipped entirely rather
+  than aimed at a guess. Either way the text reaches the clipboard, where the
+  user can see it.
+
+### Holding W walked through the whole weapon cycle
+
+macOS delivers a fresh `KeyDown` for every auto-repeat tick, and the tap never
+checked `KEYBOARD_EVENT_AUTOREPEAT` — so holding W quick-drew again and again:
+whip, bat, slipper, gun, nerf. The tutorial's own instruction is "hold W", which
+made this the easiest bug in the app to hit. Auto-repeats still drive the
+keystroke hop (a held key is a busy keyboard); only the quick-draw ignores them.
+
+Separately, W had *two* handlers — the overlay's own `keydown` and the global
+tap — and a focused overlay ran both for one press, arming a weapon and then
+cycling one past it. The tap now announces when it is running so the window's
+handler can stand down, since the tap already covers this window too.
+
+### A click with a little drift was silently a drag
+
+The drag threshold was a flat 6 px of travel with no time component, so ordinary
+trackpad drift during a click reclassified the press as a drag: `onPointerUp`
+took the drag branch and the strike simply never happened. Now a large movement
+is a drag immediately, and a small one only counts once the pointer has been
+held long enough to mean it.

@@ -310,7 +310,7 @@ fn toggle_mute(app: &AppHandle) {
 fn toggle_keytap(app: &AppHandle) {
     let tap = app.state::<crate::keytap::KeyTap>();
     if tap.is_running() {
-        tap.stop();
+        tap.stop(app);
         persist_keytap(app, false);
         set_checked(app, "keytap", false);
         return;

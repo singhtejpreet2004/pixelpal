@@ -155,7 +155,19 @@ fn strike(app: tauri::AppHandle, prompt: String) -> Result<String, String> {
         return Ok("waiting for you to allow prompt injection".to_string());
     }
 
-    injector::inject(&prompt).map(|delivery| delivery.describe().to_string())
+    let target = app.state::<injector::Target>().get();
+    injector::inject(&prompt, target).map(|delivery| delivery.describe())
+}
+
+/// Remembers which app a strike should type into.
+///
+/// Called when a weapon is armed, not when it lands: arming usually happens
+/// from the keyboard while the user is still looking at their terminal, whereas
+/// the click that lands the strike is exactly the thing that can pull focus to
+/// PixelPal. See injector.rs for the failure this prevents.
+#[tauri::command]
+fn capture_injection_target(app: tauri::AppHandle) {
+    injector::capture_target(&app.state::<injector::Target>());
 }
 
 /// THE GUN, on a hit. Destructive, and only ever reached after the frontend has
@@ -181,7 +193,7 @@ fn set_keytap_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, Stri
     if enabled {
         tap.start(app.clone())?;
     } else {
-        tap.stop();
+        tap.stop(&app);
     }
 
     let state = app.state::<AppState>();
@@ -265,6 +277,7 @@ pub fn run() {
         .manage(ConsoleState::default())
         .manage(keytap::KeyTap::default())
         .manage(onboarding::FlowState::default())
+        .manage(injector::Target::default())
         .invoke_handler(tauri::generate_handler![
             load_overlay_state,
             move_overlay,
@@ -285,6 +298,7 @@ pub fn run() {
             console::arm_weapon,
             console::choose_character,
             strike,
+            capture_injection_target,
             strike_kill_session,
             set_effort_level,
             injection_settings,

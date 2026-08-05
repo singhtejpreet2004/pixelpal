@@ -39,6 +39,13 @@ use tauri::{AppHandle, Emitter};
 pub const EVENT_KEYSTROKE: &str = "pixelpal://keystroke";
 /// Emitted when bare W is pressed, to quick-draw a weapon.
 pub const EVENT_QUICKDRAW: &str = "pixelpal://quickdraw";
+/// Emitted whenever the tap starts or stops.
+///
+/// The overlay has its own `keydown` handler for W, needed when the tap is off.
+/// While the tap *is* running that handler is redundant, and a focused overlay
+/// would run both for one physical press — arming, then immediately cycling one
+/// weapon past what the user asked for. This lets the overlay stand down.
+pub const EVENT_KEYTAP: &str = "pixelpal://keytap";
 
 /// macOS virtual keycode for W.
 const KEYCODE_W: i64 = 13;
@@ -59,8 +66,9 @@ impl KeyTap {
     }
 
     /// Stops the tap. The run loop notices and tears the tap down.
-    pub fn stop(&self) {
+    pub fn stop(&self, app: &AppHandle) {
         self.running.store(false, Ordering::Relaxed);
+        let _ = app.emit(EVENT_KEYTAP, false);
     }
 
     /// Starts observing the keyboard.
@@ -72,6 +80,7 @@ impl KeyTap {
         if self.is_running() {
             return Ok(());
         }
+        let announce = app.clone();
         self.running.store(true, Ordering::Relaxed);
         let running = self.running.clone();
 
@@ -95,7 +104,10 @@ impl KeyTap {
         match rx.recv_timeout(std::time::Duration::from_millis(750)) {
             Ok(Err(err)) => Err(err),
             // Timeout means the run loop is up and spinning: success.
-            _ => Ok(()),
+            _ => {
+                let _ = announce.emit(EVENT_KEYTAP, true);
+                Ok(())
+            }
         }
     }
 }
@@ -109,11 +121,19 @@ fn run_tap(app: AppHandle, running: Arc<AtomicBool>) -> Result<(), String> {
         let keycode = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
         let flags = event.get_flags().bits();
 
-        // Every keystroke bounces the pet on its keycap.
+        // Every keystroke bounces the pet on its keycap. Auto-repeats count:
+        // the hop is about the keyboard being busy, and holding a key is a
+        // perfectly good reason for the pet to keep bouncing.
         let _ = app.emit(EVENT_KEYSTROKE, ());
 
-        // Bare W (Shift allowed) quick-draws.
-        if keycode == KEYCODE_W && flags & MODIFIER_MASK == 0 {
+        // Bare W (Shift allowed) quick-draws — but only a real press.
+        //
+        // macOS delivers a fresh KeyDown for every auto-repeat tick, so without
+        // this check *holding* W walks straight through the weapon cycle:
+        // whip, bat, slipper, gun, nerf. The tutorial says "hold W", which made
+        // this the easiest bug in the app to hit.
+        let repeat = event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT);
+        if repeat == 0 && keycode == KEYCODE_W && flags & MODIFIER_MASK == 0 {
             let _ = app.emit(EVENT_QUICKDRAW, ());
         }
 
