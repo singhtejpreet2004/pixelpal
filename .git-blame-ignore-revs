@@ -1,0 +1,7 @@
+# Revisions to skip in `git blame` — formatting-only, no authorship meaning.
+#
+# GitHub honours this file automatically. Locally, enable it once with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: apply cargo fmt across the Rust sources
+2aaa53b3909e6c3ce823411ac71d2540d494aae5
