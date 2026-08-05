@@ -436,6 +436,13 @@ session start.
 
 ---
 
+> **After changing `pixelpal-emit`, reinstall the hooks.** The hook command in
+> `~/.claude/settings.json` is an absolute path to a *copy* at
+> `~/.pixelpal/bin/pixelpal-emit`, installed once. Rebuilding the workspace does
+> not touch that copy, so Claude Code keeps running the old shim and your change
+> appears to do nothing. Use the tray: **Claude Code → Reinstall hooks**. The
+> info console shows `HOOKS: STALE — REINSTALL` when the two differ.
+
 ## Debugging
 
 **Watch the live event stream.** With PixelPal running, the socket is the whole

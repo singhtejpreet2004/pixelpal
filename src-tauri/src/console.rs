@@ -44,6 +44,7 @@ pub struct ConsolePayload {
     strikes: u32,
     uptime: String,
     hooks_installed: bool,
+    hooks_stale: bool,
 }
 
 fn format_uptime(seconds: u64) -> String {
@@ -66,6 +67,7 @@ fn format_uptime(seconds: u64) -> String {
 pub fn console_state(app: AppHandle) -> ConsolePayload {
     let console = app.state::<ConsoleState>();
     let status = app.state::<Status>().peek();
+    let status_hooks = hooks::status();
     let kind = console
         .kind
         .lock()
@@ -81,7 +83,8 @@ pub fn console_state(app: AppHandle) -> ConsolePayload {
         pokes: status.pokes,
         strikes: status.strikes,
         uptime: format_uptime(console.started.elapsed().as_secs()),
-        hooks_installed: hooks::status().installed,
+        hooks_installed: status_hooks.installed,
+        hooks_stale: status_hooks.stale,
     }
 }
 

@@ -225,6 +225,13 @@ Manual test:
 5. Deny Accessibility and repeat step 3: expect the clipboard fallback + notification.
 ```
 
+> **After changing `pixelpal-emit`, reinstall the hooks.** The hook command in
+> `~/.claude/settings.json` is an absolute path to a *copy* at
+> `~/.pixelpal/bin/pixelpal-emit`, installed once. Rebuilding the workspace does
+> not touch that copy, so Claude Code keeps running the old shim and your change
+> appears to do nothing. Use the tray: **Claude Code → Reinstall hooks**. The
+> info console shows `HOOKS: STALE — REINSTALL` when the two differ.
+
 This is why commit bodies in this repo are unusually detailed. `git log` is the
 regression suite for everything CI cannot reach — treat it as documentation you are
 appending to, not paperwork.

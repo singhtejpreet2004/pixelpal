@@ -92,6 +92,15 @@ pub struct HookStatus {
     /// Absolute path of the installed shim, if it is there.
     pub binary: Option<String>,
     pub settings_path: String,
+    /// True when the installed shim differs from the one shipped with the
+    /// running app — i.e. the hooks are firing yesterday's binary.
+    ///
+    /// This is worth surfacing because the failure is completely silent: the
+    /// hook command is an absolute path to a *copy* in `~/.pixelpal/bin`, so
+    /// rebuilding the workspace changes nothing about what Claude Code
+    /// actually runs. Anyone editing `pixelpal-emit` tests the old one and sees
+    /// their change do nothing.
+    pub stale: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -320,11 +329,36 @@ pub fn status() -> HookStatus {
         .unwrap_or(false);
 
     let binary = installed_binary_path().ok().filter(|p| p.is_file());
+    let stale = binary.as_deref().is_some_and(shim_is_stale);
     HookStatus {
         installed,
         binary: binary.map(|p| p.display().to_string()),
         settings_path: path.display().to_string(),
+        stale,
     }
+}
+
+/// Whether the installed shim differs from the one built alongside this app.
+///
+/// Compared by bytes rather than by timestamp: a rebuild that produces an
+/// identical binary is not stale, and copying preserves neither mtime nor any
+/// other useful marker. The shim is ~1 MB and this runs only when someone opens
+/// the info console or the tray, so the read is free in practice.
+///
+/// Unknowable cases answer "not stale". A missing sibling binary is the normal
+/// state for an installed `.app` whose shim lives elsewhere, and crying stale
+/// at every launch would train people to ignore the warning.
+fn shim_is_stale(installed: &Path) -> bool {
+    let Ok(source) = source_binary() else {
+        return false;
+    };
+    if source == installed {
+        return false;
+    }
+    let (Ok(a), Ok(b)) = (std::fs::read(&source), std::fs::read(installed)) else {
+        return false;
+    };
+    a != b
 }
 
 #[cfg(test)]

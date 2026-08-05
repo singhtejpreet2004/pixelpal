@@ -88,6 +88,11 @@ function renderWeapons(state) {
   }
 }
 
+function hooksLabel(state) {
+  if (!state.hooks_installed) return 'NOT INSTALLED';
+  return state.hooks_stale ? 'STALE — REINSTALL' : 'INSTALLED';
+}
+
 function renderInfo(state) {
   titleEl.textContent = 'SYSTEM INFO';
   const entry = CHARACTERS[state.character];
@@ -99,7 +104,10 @@ function renderInfo(state) {
     ['POKES', String(state.pokes)],
     ['STRIKES', String(state.strikes)],
     ['UPTIME', state.uptime],
-    ['HOOKS', state.hooks_installed ? 'INSTALLED' : 'NOT INSTALLED'],
+    // A stale shim is the silent failure worth shouting about: the hooks run a
+    // copy in ~/.pixelpal/bin, so rebuilding changes nothing until you
+    // reinstall them.
+    ['HOOKS', hooksLabel(state)],
   ];
   for (const [label, value] of rows) {
     const row = document.createElement('div');
