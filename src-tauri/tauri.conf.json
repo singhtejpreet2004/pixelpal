@@ -41,6 +41,22 @@
         "dragDropEnabled": false
       },
       {
+        "label": "cameo",
+        "title": "PixelPal",
+        "url": "cameo.html",
+        "width": 1280,
+        "height": 140,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "dragDropEnabled": false
+      },
+      {
         "label": "onboarding",
         "title": "PixelPal — The Hiring Process",
         "url": "onboarding.html",

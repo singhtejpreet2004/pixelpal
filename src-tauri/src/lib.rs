@@ -6,6 +6,7 @@
 
 mod bus;
 mod console;
+mod easter;
 mod hooks;
 mod injector;
 mod keytap;
@@ -327,6 +328,9 @@ pub fn run() {
             set_keytap_enabled,
             keytap_enabled,
             notify_native,
+            easter::note_prompt,
+            easter::maybe_cat_walk,
+            easter::end_cat_walk,
             onboarding::onboarding_open,
             onboarding::onboarding_heartbeat,
             onboarding::claude_code_installed,

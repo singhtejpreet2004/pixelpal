@@ -464,6 +464,13 @@ cargo clippy  --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test    --manifest-path src-tauri/Cargo.toml   # 20 unit tests, all in-crate
 ```
 
+> **Build the whole workspace, not just the app.** `--manifest-path
+> src-tauri/Cargo.toml` compiles only the `pixelpal` package; the two `cli/`
+> binaries (`pixelpal-emit`, `pixelpal-mcp`) are separate workspace members and
+> are silently left stale. Use `cargo build --workspace` from the repo root when
+> you touch either of them, or you will test yesterday's shim.
+
+
 Those three target the app crate only. To include `pixelpal-emit` and
 `pixelpal-mcp`, run the same commands from the repo root with `--workspace`
 instead of `--manifest-path`. Note that the app needs both sibling binaries built

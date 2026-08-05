@@ -16,6 +16,13 @@ cargo clippy  --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test    --manifest-path src-tauri/Cargo.toml
 ```
 
+> **Build the whole workspace, not just the app.** `--manifest-path
+> src-tauri/Cargo.toml` compiles only the `pixelpal` package; the two `cli/`
+> binaries (`pixelpal-emit`, `pixelpal-mcp`) are separate workspace members and
+> are silently left stale. Use `cargo build --workspace` from the repo root when
+> you touch either of them, or you will test yesterday's shim.
+
+
 The app is dock-less (`LSUIElement` + `ActivationPolicy::Accessory`), so it has no
 dock icon and no app menu: **quit from the tray** ("Quit PixelPal", ⌘Q while the
 menu is open). Right-clicking the pet does nothing — the WebView context menu is

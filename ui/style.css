@@ -188,3 +188,47 @@ body {
   70% { opacity: 1; transform: translateX(-50%) rotate(-8deg) scale(1); }
   100% { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1); }
 }
+
+/* Easter-egg scatter: confetti on the 100th prompt, coins when shaken.
+   Purely decorative — pointer-events off so it can never eat a click, and it is
+   deliberately excluded from the hit-rect the overlay reports to Rust. */
+#scatter {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#scatter span {
+  position: absolute;
+  top: 0;
+  animation-name: ppScatter;
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+#scatter .confetti {
+  width: 6px;
+  height: 6px;
+}
+
+/* Coins are round and heavier-looking than confetti, so a shaken pet reads as
+   dropping money rather than celebrating. */
+#scatter .coin {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset -1px -1px 0 rgba(42, 33, 23, 0.45);
+}
+
+@keyframes ppScatter {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(180px) rotate(420deg);
+    opacity: 0;
+  }
+}

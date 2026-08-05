@@ -47,6 +47,12 @@ const STRUCK_MS = 1500;
 const PANIC_MS = 1200;
 /** The notification wave: one full 6-frame loop at the 150 ms tick. */
 const WAVE_MS = 900;
+/** Easter eggs (HANDOFF §8). The nod is five drawn steps at the master tick. */
+const NOD_MS = 750;
+/** Fainting at `rm -rf` — long enough to land as a joke, short enough to pass. */
+const FAINT_MS = 2600;
+/** The hundredth-prompt party. Longer than an ordinary celebration. */
+const PARTY_MS = 4000;
 
 /** Moods `set_mood` accepts (HANDOFF §3b). */
 const MCP_MOODS = ['idle', 'think', 'work', 'sleep', 'irr', 'scared', 'celebrate'];
@@ -56,6 +62,7 @@ const MODE_SOUNDS = {
   land: 'land-thud',
   sleep: 'zzz',
   dance: 'confetti-fanfare',
+  faint: 'land-thud',
 };
 /** Modes that run the keyboard clatter for as long as they last. */
 const CLATTER_MODES = new Set(['work', 'freak']);
@@ -407,6 +414,41 @@ export class CompanionMachine {
   /** A tool call came back failed. */
   panic(text) {
     this.hold('freak', PANIC_MS, text ?? 'IT BROKE. IT BROKE.');
+  }
+
+  // ---------- easter eggs (HANDOFF §8) ----------
+
+  /**
+   * Saying "please" in a prompt earns "a single approving nod" and a rare
+   * "…thank you".
+   *
+   * Rare is the point — a pet that thanks you every single time is a pet you
+   * stop noticing. It nods every time, and speaks about one time in four.
+   */
+  thank() {
+    this.busy = false;
+    const speak = Math.random() < 0.25;
+    this.hold('nod', NOD_MS, speak ? '…thank you' : undefined);
+  }
+
+  /** Claude reached for `rm -rf`. The pet keels over. */
+  faint() {
+    this.busy = false;
+    this.hold('faint', FAINT_MS, '*keels over*');
+  }
+
+  /** The hundredth prompt. A longer dance, and the overlay throws confetti. */
+  party() {
+    this.busy = false;
+    this.hold('dance', PARTY_MS, '100 PROMPTS. we are basically colleagues now.');
+  }
+
+  /**
+   * Shaken while held. Drops pixel coins — the caller renders them, since the
+   * sprite library has no coin and stays frozen.
+   */
+  shaken() {
+    this.say('AAAA STOP SHAKING ME');
   }
 
   // ---------- MCP tool calls (M4) ----------

@@ -46,6 +46,15 @@ pub struct PersistedState {
     /// fresh install, which is what makes onboarding run exactly once; the tray
     /// can put it back to false to replay the whole thing.
     pub onboarded: bool,
+    /// How many prompts you have sent while the pet was watching. The 100th
+    /// throws a party (HANDOFF §8), which only works if the count outlives a
+    /// relaunch.
+    pub prompt_count: u32,
+    /// Day number (days since the Unix epoch, local time) of the last cat
+    /// cameo. Stored as a day rather than a timestamp because the rule is "once
+    /// a day", not "once every 24 hours" — a day that starts at midnight is
+    /// what a person means by it.
+    pub last_cat_walk_day: u64,
 }
 
 impl Default for PersistedState {
@@ -58,6 +67,8 @@ impl Default for PersistedState {
             injection_confirmed: false,
             keytap_enabled: false,
             onboarded: false,
+            prompt_count: 0,
+            last_cat_walk_day: 0,
         }
     }
 }

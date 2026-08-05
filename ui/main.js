@@ -55,6 +55,16 @@ const LASH_FRAMES = 6;
 const WHACK_MS = 520;
 /** Walk-home safety ceiling: onboarding.rs caps the stroll itself at 3 s. */
 const WALK_HOLD_MS = 4000;
+/**
+ * Shaking the pet (HANDOFF §8: "grab and shake the pet violently → drops pixel
+ * coins"). A shake is a run of direction reversals inside a short window —
+ * counting reversals rather than speed is what separates a shake from someone
+ * simply dragging the pet quickly across the screen.
+ */
+const SHAKE_REVERSALS = 5;
+const SHAKE_WINDOW_MS = 700;
+/** Don't drop a second handful the instant the first lands. */
+const SHAKE_COOLDOWN_MS = 4000;
 /** Effort levels the gun and the nerf re-roll between. */
 let effort = 'high';
 /** Quick-draw remembers what you last reached for. */
@@ -199,6 +209,10 @@ let pendingMove = null;
 let moveScheduled = false;
 let lastWindowPos = null;
 let dragEndedAt = 0;
+/** Direction-reversal timestamps, for shake detection. */
+let reversals = [];
+let lastDragDx = 0;
+let shookAt = 0;
 
 function flushMove() {
   moveScheduled = false;
@@ -230,6 +244,8 @@ function onPointerDown(event) {
     at: Date.now(),
   };
   dragging = false;
+  reversals = [];
+  lastDragDx = 0;
   machine.wake();
   invoke('set_drag', { active: true }).catch(reportError);
   event.preventDefault();
@@ -246,7 +262,27 @@ function onPointerMove(event) {
     canvas.classList.add('dragging');
     machine.beginHold();
   }
+  noteShake(event.screenX);
   queueMove(event.screenX - grab.x, event.screenY - grab.y);
+}
+
+/** Counts horizontal direction changes and fires once they cluster. */
+function noteShake(screenX) {
+  const dx = screenX - (grab.lastX ?? screenX);
+  grab.lastX = screenX;
+  if (Math.abs(dx) < 2) return;
+
+  const now = Date.now();
+  if (lastDragDx !== 0 && Math.sign(dx) !== Math.sign(lastDragDx)) reversals.push(now);
+  lastDragDx = dx;
+
+  reversals = reversals.filter((t) => now - t < SHAKE_WINDOW_MS);
+  if (reversals.length < SHAKE_REVERSALS || now - shookAt < SHAKE_COOLDOWN_MS) return;
+
+  shookAt = now;
+  reversals = [];
+  machine.shaken();
+  dropCoins();
 }
 
 function onPointerUp(event) {
@@ -477,6 +513,65 @@ function applyOnboardingStep(step) {
   }
 }
 
+// ---------- easter eggs (HANDOFF §8) ----------
+
+/**
+ * Reactions driven by *what* Claude did, not just that it did something.
+ *
+ * The flags are set by `pixelpal-emit`, which already reads the hook payload
+ * for the error check — nothing extra is inspected, stored or sent. These run
+ * before the ordinary hook handling so the egg wins the frame; `applyHookEvent`
+ * then sets the resting mode underneath it.
+ */
+function applyEasterEggs(hook) {
+  if (!hook) return;
+
+  // `rm -rf` in a tool call: the pet keels over.
+  if (hook.danger) {
+    machine.faint();
+    return;
+  }
+
+  // A prompt that said "please".
+  if (hook.polite) machine.thank();
+
+  // Every prompt is counted; the hundredth throws a party.
+  if (hook.event === 'prompt') {
+    invoke('note_prompt')
+      .then((tally) => {
+        if (tally?.party) {
+          machine.party();
+          dropConfetti();
+        }
+      })
+      .catch(reportError);
+  }
+
+  // A new session is a chance for the cat's daily cameo — even when the cat is
+  // not the hired character. Rust decides whether a day has actually rolled.
+  if (hook.event === 'session_start') invoke('maybe_cat_walk').catch(reportError);
+}
+
+/** Confetti for the hundredth prompt, and coins for a shaken pet. */
+function scatter(count, colors, className) {
+  const box = document.getElementById('scatter');
+  box.replaceChildren();
+  for (let i = 0; i < count; i += 1) {
+    const piece = document.createElement('span');
+    piece.className = className;
+    piece.style.left = `${8 + ((i * 29) % 84)}%`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDuration = `${1.1 + (i % 4) * 0.25}s`;
+    piece.style.animationDelay = `${(i % 5) * 0.08}s`;
+    box.append(piece);
+  }
+  setTimeout(() => box.replaceChildren(), 3000);
+}
+
+const dropConfetti = () =>
+  scatter(18, ['#e8734a', '#f2c464', '#6fa8dc', '#e8638c', '#9ce8a0'], 'confetti');
+const dropCoins = () => scatter(8, ['#f2c464', '#e8a33c'], 'coin');
+
 /** Arms the last weapon, or cycles to the next one if already armed. */
 function quickDraw() {
   const next = machine.armed
@@ -543,7 +638,10 @@ async function boot() {
     // re-parachutes during the paperwork, or looks busy when the card says it
     // should look nervous, reads as broken. Banners still go out; only the
     // animation is deferred to the flow.
-    if (!tutorial) machine.applyHookEvent(event.payload);
+    if (!tutorial) {
+      applyEasterEggs(event.payload);
+      machine.applyHookEvent(event.payload);
+    }
     announce(event.payload);
   });
   await listen(EVENT_MCP, (event) => {

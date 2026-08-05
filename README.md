@@ -107,7 +107,7 @@ Signing and notarization are the remaining work in M8.
 pnpm dev          # tauri dev — hot-reloads the overlay; Ctrl+C to stop
 ```
 
-The app is dock-less (`LSUIElement`), so in dev builds the in-app quit is right-clicking the pet. Once the tray is up, **Quit PixelPal** is in the menu-bar menu.
+The app is dock-less (`LSUIElement`) — no dock icon, no app menu. **Quit from the menu bar**: the tray icon is your character's face, and **Quit PixelPal** is at the bottom of its menu. Right-clicking the pet does nothing; the WebView context menu is suppressed.
 
 ---
 
@@ -274,6 +274,37 @@ About the key tap specifically: it is **listen-only, opt-in, and off by default*
 **Everything destructive ships behind a confirmation and a toggle.** Prompt injection asks for informed consent before PixelPal ever types anything anywhere, and can be switched off entirely. `kill_session` is inert without an explicit `confirm: true`, and THE GUN re-confirms on every single shot.
 
 The injector is written to be read — AppleScript `keystroke` rather than a page of `CGEvent` calls, `tmux send-keys -l` so nothing in the prompt is interpreted as a key name. It types into your terminal, so reviewers will look at [`src-tauri/src/injector.rs`](src-tauri/src/injector.rs) first. Please do.
+
+---
+
+## Easter eggs
+
+Some are in. Poke around.
+
+| | |
+|---|---|
+| Type **"please"** in a prompt | A single approving nod, and rarely a "…thank you" |
+| Claude reaches for **`rm -rf`** | The pet faints. Flat on its back, one leg twitching. |
+| Your **100th prompt** | Confetti, and a longer victory dance |
+| Once a day | The cat walks across the bottom of your screen — even if you didn't hire the cat |
+| **Grab and shake** the pet | It drops pixel coins and asks you to stop |
+
+### Specified, not built
+
+`docs/HANDOFF-CLAUDE-CODE.md` §8 describes six more. They are not implemented,
+and they are not forgotten — each needs artwork that does not exist yet, and
+[`ui/sprites.js` is frozen](#uispritesjs-is-frozen), so adding them is a design
+job before it is a coding one:
+
+- **Konami code** → a golden "CEO" Suit Guy palette swap
+- **Midnight coding** (00:00–05:00) → pyjama palette and double coffee steam
+- **Friday 5 pm** → packs a pixel briefcase and walks off-screen, returns if you type
+- **100th prompt party hat** — the confetti ships, the hat does not
+- **Long inactivity** → the pet plays a tiny handheld game (a new 4-frame loop)
+- **`git push --force`** → a tiny pixel helmet · **7-day streak** → a veteran mustache
+
+Good first contributions, but open an issue first: the art has to be composed
+from the existing sprite library rather than added to it.
 
 ---
 

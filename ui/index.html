@@ -29,6 +29,9 @@
       <canvas id="armed" width="64" height="64" title="Armed — click the companion to strike"></canvas>
       <canvas id="lash" width="128" height="128"></canvas>
       <div id="whack">WHACK!</div>
+      <!-- Confetti (100th prompt) and coins (shaken pet). Never interactive,
+           so it stays out of the reported hit-rect. -->
+      <div id="scatter" aria-hidden="true"></div>
     </div>
     <script type="module" src="./main.js"></script>
   </body>

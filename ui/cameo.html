@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PixelPal</title>
+    <style>
+      /* A transparent strip across the bottom of the screen. It never accepts
+         the cursor (Rust pins ignore_cursor_events on), so nothing here may
+         paint a background or take a click. */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        pointer-events: none;
+      }
+
+      #cat {
+        position: absolute;
+        bottom: 4px;
+        left: 0;
+        width: 128px;
+        height: 128px;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="cat" width="128" height="128"></canvas>
+    <script type="module" src="./cameo.js"></script>
+  </body>
+</html>

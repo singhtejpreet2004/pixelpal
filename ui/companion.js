@@ -55,6 +55,24 @@ const DANCE_STEPS = [
  */
 const WALK_FRAMES = [3, 4, 5];
 
+/**
+ * The approving nod (HANDOFF §8: typing "please" earns "a single approving
+ * nod"). Same discipline as the dance and the walk — no new art, just the idle
+ * pose dipped and lifted on the canvas.
+ *
+ * `dip` is in grid cells.
+ */
+const NOD_STEPS = [{ dip: 0 }, { dip: 2 }, { dip: 3 }, { dip: 1 }, { dip: 0 }];
+
+/**
+ * Fainting at `rm -rf` (HANDOFF §8: "flat on back, one leg twitch").
+ *
+ * Rotating the sprite a quarter turn about its feet is the whole trick: the
+ * character ends up flat on its back without a single new pixel. The twitch is
+ * a one-cell wobble every other tick.
+ */
+const FAINT_TWITCH_CELLS = 1;
+
 export class Companion {
   /**
    * @param {HTMLCanvasElement} canvas the 128x128 sprite canvas
@@ -101,6 +119,24 @@ export class Companion {
       drawIdle(ctx, who, frame % BLINK_PERIOD === BLINK_PERIOD - 1, CELL);
     } else if (this.mode === 'land') {
       drawFrame(ctx, who, 'land', Math.min(LOOP_FRAMES - 1, frame), CELL);
+    } else if (this.mode === 'nod') {
+      const step = NOD_STEPS[Math.min(frame, NOD_STEPS.length - 1)];
+      ctx.save();
+      ctx.translate(0, step.dip * CELL);
+      drawIdle(ctx, who, false, CELL);
+      ctx.restore();
+    } else if (this.mode === 'faint') {
+      // Rotate about the feet (row ~56 of the 64-cell grid) so the body falls
+      // backwards from where it was standing rather than spinning in place.
+      const feet = 56 * CELL;
+      ctx.save();
+      ctx.translate(CANVAS_SIZE / 2, feet);
+      ctx.rotate(-Math.PI / 2);
+      ctx.translate(-CANVAS_SIZE / 2, -feet);
+      // The leg twitch: every other tick, a single cell of wobble.
+      if (frame % 2 === 1) ctx.translate(0, FAINT_TWITCH_CELLS * CELL);
+      drawIdle(ctx, who, true, CELL);
+      ctx.restore();
     } else if (this.mode === 'walk') {
       drawFrame(ctx, who, 'land', WALK_FRAMES[frame % WALK_FRAMES.length], CELL);
     } else if (this.mode === 'dance') {

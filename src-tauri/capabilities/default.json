@@ -5,7 +5,8 @@
   "windows": [
     "overlay",
     "console",
-    "onboarding"
+    "onboarding",
+    "cameo"
   ],
   "permissions": [
     "core:default",

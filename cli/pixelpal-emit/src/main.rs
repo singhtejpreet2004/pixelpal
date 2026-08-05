@@ -35,6 +35,18 @@ const MAX_STDIN: u64 = 256 * 1024;
 
 const EVENT_TOOL_END: &str = "tool_end";
 const EVENT_ERROR: &str = "error";
+const EVENT_TOOL_START: &str = "tool_start";
+const EVENT_PROMPT: &str = "prompt";
+
+/// Easter eggs that need to see *what* Claude is doing, not just that it did
+/// something (HANDOFF §8). Both read the same hook payload the error check
+/// already reads, so neither costs an extra syscall.
+///
+/// `rm -rf` in a tool call makes the pet faint; a prompt containing "please"
+/// earns a nod. Nothing about either is stored or sent anywhere — the payload
+/// is inspected in-process and dropped.
+const DANGER_NEEDLE: &str = "rm -rf";
+const POLITE_NEEDLE: &str = "please";
 
 fn main() {
     // Every path below is infallible-by-design: emit() swallows its own errors.
@@ -51,13 +63,25 @@ fn main() {
         }
     }
 
-    let event = if event == EVENT_TOOL_END && stdin_reports_error() {
+    // The payload can only be read once, so every check that needs it shares
+    // one read.
+    let payload = read_payload(&event);
+    let mut flags = Vec::new();
+
+    let event = if event == EVENT_TOOL_END && reports_error(payload.as_ref()) {
         EVENT_ERROR.to_string()
     } else {
         event
     };
 
-    emit(&event, tool.as_deref(), message.as_deref());
+    if event == EVENT_TOOL_START && mentions(payload.as_ref(), "tool_input", DANGER_NEEDLE) {
+        flags.push("danger");
+    }
+    if event == EVENT_PROMPT && mentions(payload.as_ref(), "prompt", POLITE_NEEDLE) {
+        flags.push("polite");
+    }
+
+    emit(&event, tool.as_deref(), message.as_deref(), &flags);
 }
 
 /// Reads the hook's stdin payload (if any) and reports whether the tool failed.
@@ -65,11 +89,15 @@ fn main() {
 /// Claude Code hands PostToolUse hooks a JSON object containing `tool_response`.
 /// Only explicit failure flags count — inferring failure from stderr would make
 /// the pet panic over harmless warnings.
-fn stdin_reports_error() -> bool {
+fn read_payload(event: &str) -> Option<serde_json::Value> {
+    // Only the events that actually inspect it pay for the read.
+    if !matches!(event, EVENT_TOOL_END | EVENT_TOOL_START | EVENT_PROMPT) {
+        return None;
+    }
     // Run by hand from a terminal there is no payload, and reading would block
     // until the user pressed Ctrl-D. Hooks always pipe their JSON in.
     if std::io::stdin().is_terminal() {
-        return false;
+        return None;
     }
 
     let mut raw = String::new();
@@ -79,18 +107,37 @@ fn stdin_reports_error() -> bool {
         .is_err()
         || raw.is_empty()
     {
-        return false;
+        return None;
     }
+    serde_json::from_str(&raw).ok()
+}
 
-    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&raw) else {
-        return false;
-    };
+fn reports_error(payload: Option<&serde_json::Value>) -> bool {
+    let Some(payload) = payload else { return false };
     let response = &payload["tool_response"];
     response["is_error"].as_bool() == Some(true) || response["success"].as_bool() == Some(false)
 }
 
+/// Whether `field` of the payload mentions `needle`, case-insensitively.
+///
+/// The field is serialised back to text rather than walked, because a tool
+/// input is an arbitrarily shaped object and the command could be nested
+/// anywhere inside it.
+fn mentions(payload: Option<&serde_json::Value>, field: &str, needle: &str) -> bool {
+    let Some(payload) = payload else { return false };
+    let value = &payload[field];
+    if value.is_null() {
+        return false;
+    }
+    let text = match value.as_str() {
+        Some(text) => text.to_lowercase(),
+        None => value.to_string().to_lowercase(),
+    };
+    text.contains(needle)
+}
+
 /// Writes one JSON line to the bus. Silent on every failure, by design.
-fn emit(event: &str, tool: Option<&str>, message: Option<&str>) {
+fn emit(event: &str, tool: Option<&str>, message: Option<&str>, flags: &[&str]) {
     let mut line = serde_json::Map::new();
     line.insert("event".into(), serde_json::Value::String(event.to_string()));
     if let Some(tool) = tool {
@@ -98,6 +145,9 @@ fn emit(event: &str, tool: Option<&str>, message: Option<&str>) {
     }
     if let Some(message) = message {
         line.insert("message".into(), serde_json::Value::String(message.to_string()));
+    }
+    for flag in flags {
+        line.insert((*flag).into(), serde_json::Value::Bool(true));
     }
     let Ok(mut body) = serde_json::to_string(&serde_json::Value::Object(line)) else {
         return;

@@ -209,6 +209,13 @@ written out, in the commit body.** Not "tested manually" — the actual sequence
 the next person can rerun it:
 
 ```
+
+> **Build the whole workspace, not just the app.** `--manifest-path
+> src-tauri/Cargo.toml` compiles only the `pixelpal` package; the two `cli/`
+> binaries (`pixelpal-emit`, `pixelpal-mcp`) are separate workspace members and
+> are silently left stale. Use `cargo build --workspace` from the repo root when
+> you touch either of them, or you will test yesterday's shim.
+
 Manual test:
 1. pnpm dev; grant Accessibility when prompted.
 2. In a tmux pane, run `claude`. Confirm the pane is found (stderr logs the pane id).

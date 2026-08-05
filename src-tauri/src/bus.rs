@@ -47,6 +47,17 @@ pub struct HookEvent {
     pub tool: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Easter-egg flags set by `pixelpal-emit` (HANDOFF §8): `rm -rf` seen in a
+    /// tool call, and a prompt that said "please".
+    ///
+    /// These are fields rather than a passthrough map because this struct is a
+    /// round-trip — anything not named here is silently dropped between the
+    /// socket and the WebView, which is exactly how the flags went missing the
+    /// first time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub danger: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub polite: bool,
 }
 
 /// Binds the socket and forwards every line to the frontend.
