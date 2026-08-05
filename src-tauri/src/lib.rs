@@ -270,9 +270,11 @@ pub fn run() {
 /// Restores the saved position, or parks the pet in the bottom-right corner on
 /// first run. A saved position that no longer lands on any monitor (external
 /// display unplugged) falls back to the default rather than stranding the pet
-/// off-screen.
+/// off-screen, and one that hangs off an edge is pulled back on — the sprite
+/// lives at the bottom of a 220 px window, so a window dropped 100 px above the
+/// bottom of the screen is a pet you can neither see nor grab.
 fn place_window(window: &WebviewWindow, saved: Option<Position>) {
-    if let Some(pos) = saved.filter(|p| is_on_some_monitor(window, *p)) {
+    if let Some(pos) = saved.and_then(|p| clamp_onto_monitor(window, p)) {
         if let Err(err) = window.set_position(LogicalPosition::new(pos.x, pos.y)) {
             eprintln!("[pixelpal] could not restore position: {err}");
         }
@@ -294,9 +296,18 @@ fn place_window(window: &WebviewWindow, saved: Option<Position>) {
     }
 }
 
-fn is_on_some_monitor(window: &WebviewWindow, pos: Position) -> bool {
-    let Ok(monitors) = window.available_monitors() else { return false };
-    monitors.iter().any(|monitor| {
+/// Finds the monitor a saved position belongs to and pulls the whole window
+/// inside it. Returns None when the position belongs to no current monitor —
+/// an unplugged external display — so the caller falls back to the default
+/// corner instead.
+fn clamp_onto_monitor(window: &WebviewWindow, pos: Position) -> Option<Position> {
+    let monitors = window.available_monitors().ok()?;
+    let win = window
+        .outer_size()
+        .ok()?
+        .to_logical::<f64>(window.scale_factor().unwrap_or(1.0));
+
+    let monitor = monitors.iter().find(|monitor| {
         let scale = monitor.scale_factor();
         let origin = monitor.position().to_logical::<f64>(scale);
         let size = monitor.size().to_logical::<f64>(scale);
@@ -304,5 +315,14 @@ fn is_on_some_monitor(window: &WebviewWindow, pos: Position) -> bool {
             && pos.y >= origin.y
             && pos.x < origin.x + size.width
             && pos.y < origin.y + size.height
+    })?;
+
+    let scale = monitor.scale_factor();
+    let origin = monitor.position().to_logical::<f64>(scale);
+    let size = monitor.size().to_logical::<f64>(scale);
+    // max() after min() so a window larger than the screen still starts on it.
+    Some(Position {
+        x: pos.x.min(origin.x + size.width - win.width).max(origin.x),
+        y: pos.y.min(origin.y + size.height - win.height).max(origin.y),
     })
 }
