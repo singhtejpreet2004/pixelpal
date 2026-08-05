@@ -6,3 +6,6 @@ src-tauri/gen/
 *.log
 .env
 /target/
+
+# Staged by scripts/stage-sidecars.mjs — build output, not source.
+src-tauri/binaries/

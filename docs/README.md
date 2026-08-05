@@ -166,3 +166,14 @@ flowchart TD
 - [`../sounds/GENERATE.md`](../sounds/GENERATE.md) — how every `.wav` in `ui/sfx/` is
   synthesised, preset seed by preset seed.
 - [`../CLAUDE.md`](../CLAUDE.md) — the short orientation Claude Code itself reads.
+
+## RELEASING.md
+
+How a build is produced, signed and verified before it ships: why PixelPal is
+three binaries and all of them must be inside the `.app`, why the sidecar
+staging runs before `tauri build` rather than alongside it, how to create the
+free self-signed certificate, and how to verify a bundle before sending it to
+anyone.
+
+Companion to [`SETUP.md`](../SETUP.md) at the repo root, which is the guide for
+people *using* PixelPal rather than building it.

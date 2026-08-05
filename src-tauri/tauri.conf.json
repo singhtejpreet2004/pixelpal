@@ -58,7 +58,7 @@
       },
       {
         "label": "onboarding",
-        "title": "PixelPal — The Hiring Process",
+        "title": "PixelPal \u2014 The Hiring Process",
         "url": "onboarding.html",
         "width": 1280,
         "height": 800,
@@ -93,7 +93,12 @@
       "icons/icon.icns"
     ],
     "macOS": {
-      "minimumSystemVersion": "11.0"
-    }
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "PixelPal Dev"
+    },
+    "externalBin": [
+      "binaries/pixelpal-emit",
+      "binaries/pixelpal-mcp"
+    ]
   }
 }

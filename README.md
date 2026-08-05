@@ -75,7 +75,9 @@ Ask Claude to `say` something and your pet says it. Whip the pet and Claude find
 
 ## Install
 
-There is no signed release yet — **M8 (packaging + CI) is in progress**, so today the path is building it yourself. It takes one command and a coffee.
+**→ Full step-by-step guide: [SETUP.md](SETUP.md)** — covers both installing the `.dmg` and building from source, plus what each permission buys and how to fix the common problems.
+
+Two ways in. Installing the app takes two minutes; building from source takes about twenty the first time but skips the Gatekeeper warning entirely, because an app you compile yourself is never quarantined.
 
 ```bash
 git clone https://github.com/singhtejpreet2004/pixelpal.git
@@ -99,7 +101,7 @@ Drag `PixelPal.app` to `/Applications` and open it.
 
 To open it the first time: **right-click `PixelPal.app` → Open → Open**. macOS remembers the exception; every launch after that is a normal double-click.
 
-Signing and notarization are the remaining work in M8.
+The app *is* signed — with a self-signed certificate, which is free. Notarization is what removes the warning, and that needs a paid Apple Developer membership. See [docs/RELEASING.md](docs/RELEASING.md) for how builds are produced and signed.
 
 ### Running from source
 
@@ -327,6 +329,8 @@ Every folder carries its own README with the detail for that layer.
 | [`cli/`](cli/README.md) | `pixelpal-emit` (hook shim) · `pixelpal-mcp` (MCP server) | [README](cli/README.md) |
 | [`scripts/`](scripts/README.md) | `gen-icon.mjs`, `gen-sounds.mjs` — zero-dependency generators | [README](scripts/README.md) |
 | [`docs/`](docs/README.md) | Specs, architecture record, prototypes, design reference | [README](docs/README.md) |
+| — | Installing and first run, for anyone using it | [SETUP.md](SETUP.md) |
+| — | Building, signing and shipping a release | [docs/RELEASING.md](docs/RELEASING.md) |
 | [`design-assets/`](design-assets/README.md) | PNG exports of every sprite strip, weapon and icon | [README](design-assets/README.md) |
 | [`sounds/`](sounds/GENERATE.md) | The preset and seed behind every `.wav` | [GENERATE.md](sounds/GENERATE.md) |
 

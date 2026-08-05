@@ -8,9 +8,10 @@
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build",
+    "build": "node scripts/stage-sidecars.mjs && tauri build",
     "sounds": "node scripts/gen-sounds.mjs",
-    "icon": "node scripts/gen-icon.mjs && tauri icon src-tauri/icons/source-1024.png"
+    "icon": "node scripts/gen-icon.mjs && tauri icon src-tauri/icons/source-1024.png",
+    "sidecars": "node scripts/stage-sidecars.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.4"
