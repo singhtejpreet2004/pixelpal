@@ -17,10 +17,10 @@ mod state;
 mod status;
 mod tray;
 
-use overlay::{HitRect, Interactions};
 use console::ConsoleState;
-use status::Status;
+use overlay::{HitRect, Interactions};
 use state::{PersistedState, Position};
+use status::Status;
 
 use std::sync::Mutex;
 
@@ -51,7 +51,10 @@ fn move_overlay(window: WebviewWindow, x: f64, y: f64) -> Result<(), String> {
 /// Records where the pet was dropped and flushes it to disk.
 #[tauri::command]
 fn save_position(app_state: tauri::State<'_, AppState>, x: f64, y: f64) -> Result<(), String> {
-    let mut guard = app_state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+    let mut guard = app_state
+        .0
+        .lock()
+        .map_err(|_| "state lock poisoned".to_string())?;
     guard.position = Some(Position { x, y });
     guard.save().map_err(|err| err.to_string())
 }
@@ -71,7 +74,12 @@ fn set_hit_rect(
     height: f64,
 ) {
     if let Some(interaction) = interactions.for_label(window.label()) {
-        interaction.set_hit_rects(vec![HitRect { x, y, width, height }]);
+        interaction.set_hit_rects(vec![HitRect {
+            x,
+            y,
+            width,
+            height,
+        }]);
     }
 }
 
@@ -141,7 +149,10 @@ fn note_strike(status: tauri::State<'_, Status>) {
 fn strike(app: tauri::AppHandle, prompt: String) -> Result<String, String> {
     let state = app.state::<AppState>();
     let (enabled, confirmed) = {
-        let guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+        let guard = state
+            .0
+            .lock()
+            .map_err(|_| "state lock poisoned".to_string())?;
         (guard.injection_enabled, guard.injection_confirmed)
     };
 
@@ -197,7 +208,10 @@ fn set_keytap_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, Stri
     }
 
     let state = app.state::<AppState>();
-    let mut guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+    let mut guard = state
+        .0
+        .lock()
+        .map_err(|_| "state lock poisoned".to_string())?;
     guard.keytap_enabled = enabled;
     guard.save().map_err(|err| err.to_string())?;
     Ok(enabled)
@@ -218,7 +232,10 @@ fn notify_native(app: tauri::AppHandle, title: String, body: String) -> notify::
 #[tauri::command]
 fn injection_settings(app: tauri::AppHandle) -> Result<(bool, bool), String> {
     let state = app.state::<AppState>();
-    let guard = state.0.lock().map_err(|_| "state lock poisoned".to_string())?;
+    let guard = state
+        .0
+        .lock()
+        .map_err(|_| "state lock poisoned".to_string())?;
     Ok((guard.injection_enabled, guard.injection_confirmed))
 }
 
@@ -235,10 +252,15 @@ fn confirm_injection(app: tauri::AppHandle) {
         )
         .title("Let the whip type for you?")
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancelCustom("Allow".into(), "Not now".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Allow".into(),
+            "Not now".into(),
+        ))
         .show(move |allowed| {
             let state = app.state::<AppState>();
-            let Ok(mut guard) = state.0.lock() else { return };
+            let Ok(mut guard) = state.0.lock() else {
+                return;
+            };
             guard.injection_confirmed = allowed;
             guard.injection_enabled = allowed;
             if let Err(err) = guard.save() {
@@ -336,7 +358,12 @@ pub fn run() {
                 eprintln!("[pixelpal] could not join all Spaces: {err}");
             }
 
-            let saved = app.state::<AppState>().0.lock().ok().and_then(|s| s.position);
+            let saved = app
+                .state::<AppState>()
+                .0
+                .lock()
+                .ok()
+                .and_then(|s| s.position);
             place_window(&window, saved);
 
             console::sync_character(app.handle());
@@ -344,7 +371,13 @@ pub fn run() {
             // Restart the key tap only if the user had switched it on. A silent
             // failure here is right: the permission may have been revoked since
             // last launch, and the tray checkbox will show it as off.
-            if app.state::<AppState>().0.lock().map(|s| s.keytap_enabled).unwrap_or(false) {
+            if app
+                .state::<AppState>()
+                .0
+                .lock()
+                .map(|s| s.keytap_enabled)
+                .unwrap_or(false)
+            {
                 if let Err(err) = app.state::<keytap::KeyTap>().start(app.handle().clone()) {
                     eprintln!("[pixelpal] key tap not restarted: {err}");
                 }
@@ -370,7 +403,13 @@ pub fn run() {
             // The hiring process runs on a fresh install and never again unless
             // asked for. It is the only thing that ever requests a permission,
             // which is what keeps launch itself dialog-free (HANDOFF §7).
-            if !app.state::<AppState>().0.lock().map(|s| s.onboarded).unwrap_or(true) {
+            if !app
+                .state::<AppState>()
+                .0
+                .lock()
+                .map(|s| s.onboarded)
+                .unwrap_or(true)
+            {
                 if let Err(err) = onboarding::onboarding_open(app.handle().clone()) {
                     eprintln!("[pixelpal] could not start onboarding: {err}");
                 }

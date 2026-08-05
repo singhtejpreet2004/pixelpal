@@ -87,15 +87,13 @@ impl KeyTap {
         // The tap must be serviced by a run loop, and it must not be the main
         // one — blocking there would freeze the UI.
         let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
-        std::thread::spawn(move || {
-            match run_tap(app, running.clone()) {
-                Ok(()) => {
-                    let _ = tx.send(Ok(()));
-                }
-                Err(err) => {
-                    running.store(false, Ordering::Relaxed);
-                    let _ = tx.send(Err(err));
-                }
+        std::thread::spawn(move || match run_tap(app, running.clone()) {
+            Ok(()) => {
+                let _ = tx.send(Ok(()));
+            }
+            Err(err) => {
+                running.store(false, Ordering::Relaxed);
+                let _ = tx.send(Err(err));
             }
         });
 
@@ -163,7 +161,10 @@ fn run_tap(app: AppHandle, running: Arc<AtomicBool>) -> Result<(), String> {
             .create_runloop_source(0)
             .map_err(|()| "could not attach the key tap to a run loop".to_string())?;
         let current = core_foundation::runloop::CFRunLoop::get_current();
-        current.add_source(&loop_source, core_foundation::runloop::kCFRunLoopCommonModes);
+        current.add_source(
+            &loop_source,
+            core_foundation::runloop::kCFRunLoopCommonModes,
+        );
         tap.enable();
         core_foundation::runloop::CFRunLoop::run_current();
     }

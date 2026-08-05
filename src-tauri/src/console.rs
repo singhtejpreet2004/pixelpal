@@ -26,7 +26,10 @@ pub struct ConsoleState {
 
 impl Default for ConsoleState {
     fn default() -> Self {
-        Self { kind: Mutex::new("info".to_string()), started: Instant::now() }
+        Self {
+            kind: Mutex::new("info".to_string()),
+            started: Instant::now(),
+        }
     }
 }
 
@@ -63,7 +66,11 @@ fn format_uptime(seconds: u64) -> String {
 pub fn console_state(app: AppHandle) -> ConsolePayload {
     let console = app.state::<ConsoleState>();
     let status = app.state::<Status>().peek();
-    let kind = console.kind.lock().map(|k| k.clone()).unwrap_or_else(|_| "info".to_string());
+    let kind = console
+        .kind
+        .lock()
+        .map(|k| k.clone())
+        .unwrap_or_else(|_| "info".to_string());
 
     ConsolePayload {
         kind,
@@ -83,7 +90,10 @@ pub fn console_state(app: AppHandle) -> ConsolePayload {
 pub fn open_console(app: AppHandle, kind: String) -> Result<(), String> {
     {
         let console = app.state::<ConsoleState>();
-        let mut guard = console.kind.lock().map_err(|_| "console lock poisoned".to_string())?;
+        let mut guard = console
+            .kind
+            .lock()
+            .map_err(|_| "console lock poisoned".to_string())?;
         *guard = kind;
     }
 
@@ -121,10 +131,14 @@ pub fn choose_character(app: AppHandle, who: String) {
 
 /// Parks the console next to the companion, kept on screen.
 fn place_beside_pet(app: &AppHandle, console: &tauri::WebviewWindow) {
-    let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) else { return };
-    let (Ok(origin), Ok(scale), Ok(size)) =
-        (overlay.outer_position(), overlay.scale_factor(), console.outer_size())
-    else {
+    let Some(overlay) = app.get_webview_window(OVERLAY_LABEL) else {
+        return;
+    };
+    let (Ok(origin), Ok(scale), Ok(size)) = (
+        overlay.outer_position(),
+        overlay.scale_factor(),
+        console.outer_size(),
+    ) else {
         return;
     };
     let pet = origin.to_logical::<f64>(scale);

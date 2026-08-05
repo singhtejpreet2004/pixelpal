@@ -28,12 +28,42 @@ struct MenuCharacter {
 const STAT_MAX: usize = 5;
 
 const CHARACTERS: [MenuCharacter; 6] = [
-    MenuCharacter { key: "suit", name: "SUIT GUY", stat: "ass licking", lvl: 5 },
-    MenuCharacter { key: "thot", name: "THOT CHICK", stat: "aesthetics", lvl: 5 },
-    MenuCharacter { key: "nerd", name: "NERD", stat: "tech", lvl: 4 },
-    MenuCharacter { key: "cat", name: "CAT", stat: "ignorance", lvl: 5 },
-    MenuCharacter { key: "dog", name: "DOG", stat: "loyalty", lvl: 5 },
-    MenuCharacter { key: "desi", name: "DESI GIRL", stat: "drama", lvl: 5 },
+    MenuCharacter {
+        key: "suit",
+        name: "SUIT GUY",
+        stat: "ass licking",
+        lvl: 5,
+    },
+    MenuCharacter {
+        key: "thot",
+        name: "THOT CHICK",
+        stat: "aesthetics",
+        lvl: 5,
+    },
+    MenuCharacter {
+        key: "nerd",
+        name: "NERD",
+        stat: "tech",
+        lvl: 4,
+    },
+    MenuCharacter {
+        key: "cat",
+        name: "CAT",
+        stat: "ignorance",
+        lvl: 5,
+    },
+    MenuCharacter {
+        key: "dog",
+        name: "DOG",
+        stat: "loyalty",
+        lvl: 5,
+    },
+    MenuCharacter {
+        key: "desi",
+        name: "DESI GIRL",
+        stat: "drama",
+        lvl: 5,
+    },
 ];
 
 /// W-key cycle order (HANDOVER §5).
@@ -98,9 +128,12 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             )
         })
         .collect::<tauri::Result<_>>()?;
-    let character_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
-        character_items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
-    let characters = Submenu::with_id_and_items(app, "characters", "Character", true, &character_refs)?;
+    let character_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = character_items
+        .iter()
+        .map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>)
+        .collect();
+    let characters =
+        Submenu::with_id_and_items(app, "characters", "Character", true, &character_refs)?;
 
     let weapon_items: Vec<MenuItem<Wry>> = WEAPONS
         .iter()
@@ -108,15 +141,21 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             MenuItem::with_id(app, format!("arm:{key}"), *label, true, None::<&str>)
         })
         .collect::<tauri::Result<_>>()?;
-    let weapon_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
-        weapon_items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let weapon_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = weapon_items
+        .iter()
+        .map(|i| i as &dyn tauri::menu::IsMenuItem<Wry>)
+        .collect();
     let weapons = Submenu::with_id_and_items(app, "weapons", "Arm weapon", true, &weapon_refs)?;
 
     let hook_status = hooks::status();
     let install = MenuItem::with_id(
         app,
         "hooks:install",
-        if hook_status.installed { "Reinstall hooks" } else { "Install hooks…" },
+        if hook_status.installed {
+            "Reinstall hooks"
+        } else {
+            "Install hooks…"
+        },
         true,
         None::<&str>,
     )?;
@@ -127,11 +166,22 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         hook_status.installed,
         None::<&str>,
     )?;
-    let mcp_item = MenuItem::with_id(app, "mcp:install", "Install MCP server…", true, None::<&str>)?;
+    let mcp_item = MenuItem::with_id(
+        app,
+        "mcp:install",
+        "Install MCP server…",
+        true,
+        None::<&str>,
+    )?;
     // Every quest is individually re-runnable from the items above; this replays
     // the whole hiring process, which is the only way to get the tutorial back.
-    let onboarding_item =
-        MenuItem::with_id(app, "onboarding:run", "Run the hiring process again…", true, None::<&str>)?;
+    let onboarding_item = MenuItem::with_id(
+        app,
+        "onboarding:run",
+        "Run the hiring process again…",
+        true,
+        None::<&str>,
+    )?;
     let claude = Submenu::with_id_and_items(
         app,
         "claude",
@@ -201,7 +251,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 
 /// Ticks or unticks a top-level check item.
 fn set_checked(app: &AppHandle, id: &str, checked: bool) {
-    let Some(menu) = app.try_state::<TrayMenu>() else { return };
+    let Some(menu) = app.try_state::<TrayMenu>() else {
+        return;
+    };
     let Some(item) = menu.0.get(id) else { return };
     if let Some(check) = item.as_check_menuitem() {
         let _ = check.set_checked(checked);
@@ -210,11 +262,20 @@ fn set_checked(app: &AppHandle, id: &str, checked: bool) {
 
 /// Ticks exactly one item inside a submenu, unticking its siblings.
 fn set_checked_in_submenu(app: &AppHandle, submenu_id: &str, selected_id: &str, ids: &[String]) {
-    let Some(menu) = app.try_state::<TrayMenu>() else { return };
-    let Some(kind) = menu.0.get(submenu_id) else { return };
-    let Some(submenu) = kind.as_submenu() else { return };
+    let Some(menu) = app.try_state::<TrayMenu>() else {
+        return;
+    };
+    let Some(kind) = menu.0.get(submenu_id) else {
+        return;
+    };
+    let Some(submenu) = kind.as_submenu() else {
+        return;
+    };
     for id in ids {
-        if let Some(check) = submenu.get(id.as_str()).and_then(|i| i.as_check_menuitem().cloned()) {
+        if let Some(check) = submenu
+            .get(id.as_str())
+            .and_then(|i| i.as_check_menuitem().cloned())
+        {
             let _ = check.set_checked(id == selected_id);
         }
     }
@@ -244,9 +305,15 @@ fn handle_menu_event(app: &AppHandle, event: &MenuEvent) {
 
 /// ⌥⌘P and the "Show PixelPal" item share this.
 pub fn toggle_overlay(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else { return };
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+        return;
+    };
     let visible = window.is_visible().unwrap_or(false);
-    let result = if visible { window.hide() } else { window.show() };
+    let result = if visible {
+        window.hide()
+    } else {
+        window.show()
+    };
     match result {
         Ok(()) => set_checked(app, "show", !visible),
         Err(err) => eprintln!("[pixelpal] could not toggle the overlay: {err}"),
@@ -256,7 +323,9 @@ pub fn toggle_overlay(app: &AppHandle) {
 pub fn select_character(app: &AppHandle, character: &str) {
     {
         let state = app.state::<AppState>();
-        let Ok(mut guard) = state.0.lock() else { return };
+        let Ok(mut guard) = state.0.lock() else {
+            return;
+        };
         guard.character = character.to_string();
         if let Err(err) = guard.save() {
             eprintln!("[pixelpal] could not persist character: {err}");
@@ -265,7 +334,10 @@ pub fn select_character(app: &AppHandle, character: &str) {
     if let (Some(tray), Some(icon)) = (app.tray_by_id("pixelpal"), face_for(character)) {
         let _ = tray.set_icon(Some(icon));
     }
-    let ids: Vec<String> = CHARACTERS.iter().map(|c| format!("character:{}", c.key)).collect();
+    let ids: Vec<String> = CHARACTERS
+        .iter()
+        .map(|c| format!("character:{}", c.key))
+        .collect();
     set_checked_in_submenu(app, "characters", &format!("character:{character}"), &ids);
     let _ = app.emit(EVENT_CHARACTER, character);
 }
@@ -277,7 +349,9 @@ pub fn select_character(app: &AppHandle, character: &str) {
 /// silhouette tinted by the system, so the character's colours drop out and
 /// return, which is exactly the "look up here" blink the step asks for.
 pub fn pulse(app: &AppHandle) {
-    let Some(tray) = app.tray_by_id("pixelpal") else { return };
+    let Some(tray) = app.tray_by_id("pixelpal") else {
+        return;
+    };
     let _ = tray.set_icon_as_template(true);
 
     let app = app.clone();
@@ -294,7 +368,9 @@ pub fn pulse(app: &AppHandle) {
 fn toggle_mute(app: &AppHandle) {
     let muted = {
         let state = app.state::<AppState>();
-        let Ok(mut guard) = state.0.lock() else { return };
+        let Ok(mut guard) = state.0.lock() else {
+            return;
+        };
         guard.sound_muted = !guard.sound_muted;
         if let Err(err) = guard.save() {
             eprintln!("[pixelpal] could not persist mute: {err}");
@@ -328,7 +404,10 @@ fn toggle_keytap(app: &AppHandle) {
         )
         .title("Let PixelPal see your keystrokes?")
         .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom("Turn on".into(), "Not now".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Turn on".into(),
+            "Not now".into(),
+        ))
         .show(move |confirmed| {
             if !confirmed {
                 set_checked(&app, "keytap", false);
@@ -358,7 +437,9 @@ fn run_onboarding(app: &AppHandle) {
 
 fn persist_keytap(app: &AppHandle, enabled: bool) {
     let state = app.state::<AppState>();
-    let Ok(mut guard) = state.0.lock() else { return };
+    let Ok(mut guard) = state.0.lock() else {
+        return;
+    };
     guard.keytap_enabled = enabled;
     if let Err(err) = guard.save() {
         eprintln!("[pixelpal] could not persist the key tap setting: {err}");
@@ -379,7 +460,10 @@ fn install_hooks(app: &AppHandle) {
         )
         .title("Install Claude Code hooks?")
         .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Cancel".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Install".into(),
+            "Cancel".into(),
+        ))
         .show(move |confirmed| {
             if !confirmed {
                 return;
@@ -388,9 +472,16 @@ fn install_hooks(app: &AppHandle) {
                 Ok(report) => {
                     set_enabled(&app, "hooks:remove", true);
                     set_text(&app, "hooks:install", "Reinstall hooks");
-                    notify(&app, "Hooks installed", &format!("Backup: {}", report
-                        .backup_path
-                        .unwrap_or_else(|| "none needed".to_string())));
+                    notify(
+                        &app,
+                        "Hooks installed",
+                        &format!(
+                            "Backup: {}",
+                            report
+                                .backup_path
+                                .unwrap_or_else(|| "none needed".to_string())
+                        ),
+                    );
                 }
                 Err(err) => notify(&app, "Could not install hooks", &err),
             }
@@ -435,15 +526,20 @@ fn install_mcp(app: &AppHandle) {
         )
         .title("Install the MCP server?")
         .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Cancel".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Install".into(),
+            "Cancel".into(),
+        ))
         .show(move |confirmed| {
             if !confirmed {
                 return;
             }
             match crate::mcp::install() {
-                Ok(message) => notify(&app, "MCP server installed", &format!(
-                    "{message}\n\nRestart your Claude Code session to pick it up."
-                )),
+                Ok(message) => notify(
+                    &app,
+                    "MCP server installed",
+                    &format!("{message}\n\nRestart your Claude Code session to pick it up."),
+                ),
                 Err(err) => notify(&app, "Could not install the MCP server", &err),
             }
         });
@@ -454,7 +550,11 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
     app.dialog().message(body).title(title).blocking_show();
 }
 
-fn submenu_item(app: &AppHandle, submenu_id: &str, id: &str) -> Option<tauri::menu::MenuItemKind<Wry>> {
+fn submenu_item(
+    app: &AppHandle,
+    submenu_id: &str,
+    id: &str,
+) -> Option<tauri::menu::MenuItemKind<Wry>> {
     let menu = app.try_state::<TrayMenu>()?;
     menu.0.get(submenu_id)?.as_submenu()?.get(id)
 }

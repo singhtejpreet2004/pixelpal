@@ -37,7 +37,8 @@ fn install_binary() -> Result<PathBuf, String> {
 
     let target = installed_path()?;
     let dir = target.parent().ok_or("install path has no parent")?;
-    std::fs::create_dir_all(dir).map_err(|err| format!("cannot create {}: {err}", dir.display()))?;
+    std::fs::create_dir_all(dir)
+        .map_err(|err| format!("cannot create {}: {err}", dir.display()))?;
     // Replacing rather than overwriting: an MCP server may be running right now,
     // and writing over a live binary fails with ETXTBSY.
     let _ = std::fs::remove_file(&target);
@@ -87,7 +88,11 @@ pub fn install() -> Result<String, String> {
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let detail = if stderr.trim().is_empty() { stdout } else { stderr };
+        let detail = if stderr.trim().is_empty() {
+            stdout
+        } else {
+            stderr
+        };
         Err(format!("claude mcp add failed: {}", detail.trim()))
     }
 }

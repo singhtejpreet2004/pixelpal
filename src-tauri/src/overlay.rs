@@ -98,7 +98,10 @@ pub struct Interactions {
 
 impl Default for Interactions {
     fn default() -> Self {
-        Self { overlay: Arc::new(Interaction::default()), onboarding: Arc::new(Interaction::default()) }
+        Self {
+            overlay: Arc::new(Interaction::default()),
+            onboarding: Arc::new(Interaction::default()),
+        }
     }
 }
 
@@ -133,7 +136,9 @@ pub fn spawn_hit_test_loop(app: AppHandle, window_label: String, interaction: Ar
 }
 
 fn update_click_through(app: &AppHandle, label: &str, interaction: &Interaction) {
-    let Some(window) = app.get_webview_window(label) else { return };
+    let Some(window) = app.get_webview_window(label) else {
+        return;
+    };
 
     let should_ignore = if interaction.drag_lock.load(Ordering::Relaxed) {
         false
@@ -147,7 +152,9 @@ fn update_click_through(app: &AppHandle, label: &str, interaction: &Interaction)
             eprintln!("[pixelpal] set_ignore_cursor_events failed: {err}");
             // Put the mirror back so the next tick retries rather than
             // silently leaving the window in the wrong mode.
-            interaction.ignoring.store(!should_ignore, Ordering::Relaxed);
+            interaction
+                .ignoring
+                .store(!should_ignore, Ordering::Relaxed);
         }
     }
 }

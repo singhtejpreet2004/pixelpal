@@ -150,8 +150,12 @@ pub fn onboarding_open(app: AppHandle) -> Result<(), String> {
 /// graduation returns to. Snapping rather than animating is fine: the boot
 /// screen is covering the display when this runs.
 fn park_pet_for_the_flow(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else { return };
-    let Some(corner) = default_corner(&window) else { return };
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+        return;
+    };
+    let Some(corner) = default_corner(&window) else {
+        return;
+    };
     if let Err(err) = window.set_position(LogicalPosition::new(corner.x, corner.y)) {
         eprintln!("[pixelpal] could not park the companion for onboarding: {err}");
     }
@@ -244,13 +248,16 @@ pub fn spawn_watchdog(app: AppHandle) {
             continue;
         }
 
-        let Some(silence) = app.state::<FlowState>().silence() else { continue };
+        let Some(silence) = app.state::<FlowState>().silence() else {
+            continue;
+        };
         if silence < STALL_UNBLOCK {
             continue;
         }
 
-        if let Some(interaction) =
-            app.state::<crate::overlay::Interactions>().for_label(ONBOARDING_LABEL)
+        if let Some(interaction) = app
+            .state::<crate::overlay::Interactions>()
+            .for_label(ONBOARDING_LABEL)
         {
             interaction.set_hit_rects(Vec::new());
         }
@@ -327,7 +334,10 @@ pub fn onboarding_finish(
     }
     // Clear the flow's interactive region, or the hidden window would keep
     // claiming the cursor over wherever its last card was.
-    if let Some(interaction) = app.state::<crate::overlay::Interactions>().for_label(ONBOARDING_LABEL) {
+    if let Some(interaction) = app
+        .state::<crate::overlay::Interactions>()
+        .for_label(ONBOARDING_LABEL)
+    {
         interaction.set_hit_rects(Vec::new());
     }
 
@@ -374,7 +384,9 @@ pub fn quest_notifications(app: AppHandle) -> Result<String, String> {
     if report.delivered {
         Ok("notifications granted".to_string())
     } else {
-        Err(report.error.unwrap_or_else(|| "notifications were not granted".to_string()))
+        Err(report
+            .error
+            .unwrap_or_else(|| "notifications were not granted".to_string()))
     }
 }
 
@@ -407,8 +419,12 @@ pub fn quest_accessibility(app: AppHandle) -> Result<String, String> {
 
     match (accessibility, keytap) {
         (Ok(()), Ok(true)) => Ok("accessibility + input monitoring granted".to_string()),
-        (Ok(()), Err(err)) => Err(format!("Accessibility is on, but Input Monitoring is not: {err}")),
-        (Err(err), Ok(true)) => Err(format!("Input Monitoring is on, but Accessibility is not: {err}")),
+        (Ok(()), Err(err)) => Err(format!(
+            "Accessibility is on, but Input Monitoring is not: {err}"
+        )),
+        (Err(err), Ok(true)) => Err(format!(
+            "Input Monitoring is on, but Accessibility is not: {err}"
+        )),
         (Err(err), _) => Err(err),
         _ => Err("neither permission was granted".to_string()),
     }
@@ -424,9 +440,11 @@ fn probe_accessibility() -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }
-    Err("macOS has not granted Accessibility. Open Privacy & Security → Accessibility \
+    Err(
+        "macOS has not granted Accessibility. Open Privacy & Security → Accessibility \
          and switch PixelPal on."
-        .to_string())
+            .to_string(),
+    )
 }
 
 /// Opens a Privacy pane in System Settings, for the case macOS will not show
@@ -436,7 +454,9 @@ pub fn open_privacy_settings(pane: String) -> Result<(), String> {
     let anchor = privacy_anchor(&pane).ok_or_else(|| format!("unknown settings pane: {pane}"))?;
 
     Command::new("/usr/bin/open")
-        .arg(format!("x-apple.systempreferences:com.apple.preference.security?{anchor}"))
+        .arg(format!(
+            "x-apple.systempreferences:com.apple.preference.security?{anchor}"
+        ))
         .status()
         .map_err(|err| format!("could not open System Settings: {err}"))?;
     Ok(())
@@ -533,11 +553,22 @@ fn is_running(process: &str) -> bool {
 /// the default corner on a fresh install. The overlay is told to play its walk
 /// cycle for exactly as long as the window is moving.
 pub fn walk_home(app: AppHandle) {
-    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else { return };
-    let saved = app.state::<AppState>().0.lock().ok().and_then(|s| s.position);
+    let Some(window) = app.get_webview_window(OVERLAY_LABEL) else {
+        return;
+    };
+    let saved = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|s| s.position);
 
-    let Some(target) = saved.or_else(|| default_corner(&window)) else { return };
-    let (Ok(scale), Ok(origin)) = (window.scale_factor(), window.outer_position()) else { return };
+    let Some(target) = saved.or_else(|| default_corner(&window)) else {
+        return;
+    };
+    let (Ok(scale), Ok(origin)) = (window.scale_factor(), window.outer_position()) else {
+        return;
+    };
     let from = origin.to_logical::<f64>(scale);
 
     let distance = ((target.x - from.x).powi(2) + (target.y - from.y).powi(2)).sqrt();
@@ -547,14 +578,20 @@ pub fn walk_home(app: AppHandle) {
     let duration = (distance / WALK_SPEED_PX_PER_SEC * 1000.0).clamp(WALK_MIN_MS, WALK_MAX_MS);
     let steps = (duration / WALK_TICK.as_millis() as f64).round().max(1.0) as u32;
 
-    app.state::<FlowState>().walk_cancelled.store(false, Ordering::Relaxed);
+    app.state::<FlowState>()
+        .walk_cancelled
+        .store(false, Ordering::Relaxed);
     let _ = app.emit_to(OVERLAY_LABEL, EVENT_STEP, "walk");
     std::thread::spawn(move || {
         for step in 1..=steps {
             std::thread::sleep(WALK_TICK);
             // The user grabbing the pet outranks the choreography: nothing is
             // worse than a window that fights the cursor holding it.
-            if app.state::<FlowState>().walk_cancelled.load(Ordering::Relaxed) {
+            if app
+                .state::<FlowState>()
+                .walk_cancelled
+                .load(Ordering::Relaxed)
+            {
                 let _ = app.emit_to(OVERLAY_LABEL, EVENT_STEP, "arrived");
                 return;
             }
@@ -581,7 +618,11 @@ pub fn walk_home(app: AppHandle) {
 /// The bottom-right corner of the pet's current monitor, matching where
 /// `place_window` parks a companion that has never been moved.
 fn default_corner(window: &WebviewWindow) -> Option<Position> {
-    let monitor = window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten())?;
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())?;
     let scale = monitor.scale_factor();
     let origin = monitor.position().to_logical::<f64>(scale);
     let screen = monitor.size().to_logical::<f64>(scale);
@@ -616,9 +657,18 @@ mod tests {
     fn every_quest_pane_the_flow_offers_resolves() {
         // ui/onboarding.js only ever passes these two; a rename on either side
         // would otherwise fail silently as an unopened settings window.
-        assert_eq!(privacy_anchor("accessibility"), Some("Privacy_Accessibility"));
-        assert_eq!(privacy_anchor("notifications"), Some("Privacy_Notifications"));
-        assert_eq!(privacy_anchor("input-monitoring"), Some("Privacy_ListenEvent"));
+        assert_eq!(
+            privacy_anchor("accessibility"),
+            Some("Privacy_Accessibility")
+        );
+        assert_eq!(
+            privacy_anchor("notifications"),
+            Some("Privacy_Notifications")
+        );
+        assert_eq!(
+            privacy_anchor("input-monitoring"),
+            Some("Privacy_ListenEvent")
+        );
     }
 
     #[test]

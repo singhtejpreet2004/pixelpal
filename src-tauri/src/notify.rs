@@ -66,7 +66,11 @@ pub fn post(app: &AppHandle, title: &str, body: &str) -> NotifyReport {
     match app.notification().builder().title(title).body(body).show() {
         Ok(()) => {
             eprintln!("[pixelpal] notification posted: {title}");
-            NotifyReport { delivered: true, focus_active: focus, error: None }
+            NotifyReport {
+                delivered: true,
+                focus_active: focus,
+                error: None,
+            }
         }
         Err(err) => {
             // stderr as well as the return value: under `tauri dev` the WebView
@@ -90,18 +94,25 @@ fn ensure_permission(app: &AppHandle) -> bool {
         Ok(PermissionState::Granted) => true,
         Ok(PermissionState::Denied) => false,
         // Prompt-able, or the state could not be read: ask.
-        _ => matches!(notification.request_permission(), Ok(PermissionState::Granted)),
+        _ => matches!(
+            notification.request_permission(),
+            Ok(PermissionState::Granted)
+        ),
     }
 }
 
 /// True when a Focus mode is definitely on. False when it is off *or* when we
 /// cannot tell — see the module docs for why not-knowing is the common case.
 pub fn focus_active() -> bool {
-    let Some(home) = std::env::var_os("HOME") else { return false };
+    let Some(home) = std::env::var_os("HOME") else {
+        return false;
+    };
     let Ok(raw) = fs::read_to_string(PathBuf::from(home).join(ASSERTIONS_PATH)) else {
         return false;
     };
-    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else { return false };
+    let Ok(json) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
 
     // The file holds an array of assertion records; a non-empty one means some
     // Focus mode is currently asserted.

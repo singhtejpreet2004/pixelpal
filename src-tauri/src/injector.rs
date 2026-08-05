@@ -124,7 +124,11 @@ fn parse_frontmost(raw: &str) -> Option<TargetApp> {
     }
     Some(TargetApp {
         id: id.to_string(),
-        name: if name.is_empty() { id.to_string() } else { name.to_string() },
+        name: if name.is_empty() {
+            id.to_string()
+        } else {
+            name.to_string()
+        },
     })
 }
 
@@ -191,7 +195,13 @@ fn tmux(args: &[&str]) -> Result<String, String> {
 /// process tree — `claude` is often a node process whose command name does not
 /// say so.
 fn find_claude_pane() -> Option<String> {
-    let listing = tmux(&["list-panes", "-a", "-F", "#{pane_id}\t#{pane_pid}\t#{pane_current_command}"]).ok()?;
+    let listing = tmux(&[
+        "list-panes",
+        "-a",
+        "-F",
+        "#{pane_id}\t#{pane_pid}\t#{pane_current_command}",
+    ])
+    .ok()?;
 
     let mut panes = Vec::new();
     for line in listing.lines() {
@@ -217,7 +227,10 @@ fn find_claude_pane() -> Option<String> {
 
 /// (pid, ppid, command) for every process, read once.
 fn process_table() -> Option<Vec<(u32, u32, String)>> {
-    let output = Command::new("/bin/ps").args(["-axo", "pid=,ppid=,comm="]).output().ok()?;
+    let output = Command::new("/bin/ps")
+        .args(["-axo", "pid=,ppid=,comm="])
+        .output()
+        .ok()?;
     let text = String::from_utf8_lossy(&output.stdout).to_string();
     Some(
         text.lines()
@@ -336,7 +349,9 @@ fn copy_to_clipboard(text: &str) -> Result<(), String> {
         .ok_or("could not reach the clipboard")?
         .write_all(text.as_bytes())
         .map_err(|err| format!("could not reach the clipboard: {err}"))?;
-    child.wait().map_err(|err| format!("could not reach the clipboard: {err}"))?;
+    child
+        .wait()
+        .map_err(|err| format!("could not reach the clipboard: {err}"))?;
     Ok(())
 }
 
@@ -381,7 +396,10 @@ mod tests {
     }
 
     fn app(id: &str) -> TargetApp {
-        TargetApp { id: id.to_string(), name: id.to_string() }
+        TargetApp {
+            id: id.to_string(),
+            name: id.to_string(),
+        }
     }
 
     #[test]

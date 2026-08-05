@@ -38,19 +38,51 @@ struct HookSpec {
 }
 
 const HOOK_SPECS: [HookSpec; 8] = [
-    HookSpec { event: "SessionStart", matcher: None, emits: "session_start" },
-    HookSpec { event: "UserPromptSubmit", matcher: None, emits: "prompt" },
+    HookSpec {
+        event: "SessionStart",
+        matcher: None,
+        emits: "session_start",
+    },
+    HookSpec {
+        event: "UserPromptSubmit",
+        matcher: None,
+        emits: "prompt",
+    },
     // Only the tools that mean visible work; matching everything would put the
     // pet at its laptop for trivia like Read.
-    HookSpec { event: "PreToolUse", matcher: Some("Bash|Edit|Write"), emits: "tool_start" },
-    HookSpec { event: "PostToolUse", matcher: None, emits: "tool_end" },
-    HookSpec { event: "Stop", matcher: None, emits: "done" },
-    HookSpec { event: "Notification", matcher: None, emits: "attention" },
+    HookSpec {
+        event: "PreToolUse",
+        matcher: Some("Bash|Edit|Write"),
+        emits: "tool_start",
+    },
+    HookSpec {
+        event: "PostToolUse",
+        matcher: None,
+        emits: "tool_end",
+    },
+    HookSpec {
+        event: "Stop",
+        matcher: None,
+        emits: "done",
+    },
+    HookSpec {
+        event: "Notification",
+        matcher: None,
+        emits: "attention",
+    },
     // Claude Code reports failures on their own events, which beats inferring
     // them from a tool result. The stdin sniffing in pixelpal-emit stays as a
     // fallback for builds that do not emit these.
-    HookSpec { event: "PostToolUseFailure", matcher: None, emits: "error" },
-    HookSpec { event: "StopFailure", matcher: None, emits: "error" },
+    HookSpec {
+        event: "PostToolUseFailure",
+        matcher: None,
+        emits: "error",
+    },
+    HookSpec {
+        event: "StopFailure",
+        matcher: None,
+        emits: "error",
+    },
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -159,7 +191,9 @@ fn is_ours(entry: &Value) -> bool {
         .as_array()
         .map(|hooks| {
             hooks.iter().any(|hook| {
-                hook["command"].as_str().is_some_and(|cmd| cmd.contains(HOOK_MARKER))
+                hook["command"]
+                    .as_str()
+                    .is_some_and(|cmd| cmd.contains(HOOK_MARKER))
             })
         })
         .unwrap_or(false)
@@ -167,7 +201,9 @@ fn is_ours(entry: &Value) -> bool {
 
 /// Drops every PixelPal entry from one hook event, leaving the user's alone.
 fn prune(hooks: &mut Map<String, Value>, event: &str) {
-    let Some(Value::Array(entries)) = hooks.get_mut(event) else { return };
+    let Some(Value::Array(entries)) = hooks.get_mut(event) else {
+        return;
+    };
     entries.retain(|entry| !is_ours(entry));
     if entries.is_empty() {
         hooks.remove(event);
@@ -206,7 +242,9 @@ fn write_settings(path: &Path, settings: &Map<String, Value>) -> Result<(), Stri
 fn apply_hooks(settings: &mut Map<String, Value>, binary: &Path) -> Result<(), String> {
     let mut hooks = match settings.remove("hooks") {
         Some(Value::Object(map)) => map,
-        Some(_) => return Err("settings.json has a \"hooks\" key that is not an object".to_string()),
+        Some(_) => {
+            return Err("settings.json has a \"hooks\" key that is not an object".to_string())
+        }
         None => Map::new(),
     };
 
@@ -358,7 +396,12 @@ mod tests {
         apply_hooks(&mut settings, &binary()).unwrap();
         apply_hooks(&mut settings, &binary()).unwrap();
         for spec in &HOOK_SPECS {
-            assert_eq!(ours_in(&settings, spec.event), 1, "{} duplicated", spec.event);
+            assert_eq!(
+                ours_in(&settings, spec.event),
+                1,
+                "{} duplicated",
+                spec.event
+            );
         }
     }
 
@@ -383,7 +426,10 @@ mod tests {
         assert_eq!(stop.len(), 2);
         assert!(stop.iter().any(|e| e["hooks"][0]["command"] == "say done"));
         // An event we never touch is left exactly as it was.
-        assert_eq!(installed(&settings)["SessionEnd"][0]["hooks"][0]["command"], "cleanup.sh");
+        assert_eq!(
+            installed(&settings)["SessionEnd"][0]["hooks"][0]["command"],
+            "cleanup.sh"
+        );
     }
 
     #[test]
@@ -400,7 +446,12 @@ mod tests {
         assert_eq!(stop.len(), 1);
         assert_eq!(stop[0]["hooks"][0]["command"], "say done");
         for spec in &HOOK_SPECS {
-            assert_eq!(ours_in(&settings, spec.event), 0, "{} left behind", spec.event);
+            assert_eq!(
+                ours_in(&settings, spec.event),
+                0,
+                "{} left behind",
+                spec.event
+            );
         }
     }
 

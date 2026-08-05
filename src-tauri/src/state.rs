@@ -88,9 +88,9 @@ impl PersistedState {
     pub fn save(&self) -> io::Result<()> {
         let path = state_path()
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "$HOME is not set"))?;
-        let dir = path
-            .parent()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "state path has no parent"))?;
+        let dir = path.parent().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "state path has no parent")
+        })?;
         fs::create_dir_all(dir)?;
         let body = serde_json::to_string_pretty(self)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
@@ -102,5 +102,9 @@ impl PersistedState {
 
 fn state_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(APP_SUPPORT_SUBDIR).join(STATE_FILE))
+    Some(
+        PathBuf::from(home)
+            .join(APP_SUPPORT_SUBDIR)
+            .join(STATE_FILE),
+    )
 }
