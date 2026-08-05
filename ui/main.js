@@ -7,6 +7,7 @@ import { Bubble } from './bubble.js';
 import { CompanionMachine } from './machine.js';
 import { drawIcon, drawWeapon, drawWhipLash } from './sprites.js';
 import { EFFORTS, WEAPONS, WEAPON_KEYS } from './characters.js';
+import { Sfx } from './sfx.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -49,8 +50,8 @@ let companion;
 let machine;
 /** Last hit-rect pushed to Rust, so we only send real changes. */
 let lastHitRect = null;
-/** M6 owns playback; M2 only has to remember the setting. */
-let soundMuted = false;
+/** @type {Sfx} */
+let sfx;
 /** Last mood pushed to Rust, so get_companion_status can answer truthfully. */
 let lastReported = null;
 /** True while the cursor is over the sprite or its tool row. */
@@ -312,6 +313,39 @@ async function confirmKill() {
   });
 }
 
+// ---------- notifications ----------
+
+/**
+ * Posts a native banner and reports back what macOS did with it.
+ *
+ * The bubble, the wave and the ding are already handled by the mode machine —
+ * this is the fourth channel from HANDOFF §4. When a Focus mode is detectably
+ * on, the alert sound is pulled back so the pet does not talk over it; the
+ * banner itself is always handed to macOS, which is the thing that actually
+ * knows the user's Focus rules.
+ */
+function notifyNative(title, body) {
+  invoke('notify_native', { title, body })
+    .then((report) => {
+      if (report?.focus_active) sfx.stopClatter();
+      if (report?.error) console.info('[pixelpal] notification not shown:', report.error);
+    })
+    .catch(reportError);
+}
+
+/**
+ * The two hook events HANDOFF §3a says are worth a macOS notification: Claude
+ * finished, and Claude is waiting on you. Everything else is animation only —
+ * a banner per tool call would be unusable.
+ */
+function announce(hook) {
+  if (hook?.event === 'attention') {
+    notifyNative('Claude needs you', hook.message ?? 'Waiting for your answer.');
+  } else if (hook?.event === 'done') {
+    notifyNative('Claude is done', hook.message ?? 'Your session finished a response.');
+  }
+}
+
 /** Arms the last weapon, or cycles to the next one if already armed. */
 function quickDraw() {
   const next = machine.armed
@@ -325,13 +359,14 @@ function quickDraw() {
 
 async function boot() {
   const state = await invoke('load_overlay_state');
-  soundMuted = state.sound_muted ?? false;
+  sfx = new Sfx({ muted: state.sound_muted ?? false });
 
   companion = new Companion(canvas, state.character);
   machine = new CompanionMachine({
     companion,
     bubble: new Bubble(bubbleElement),
     onArmedChange: renderArmed,
+    sfx,
   });
   // Every launch is a parachute drop (HANDOVER §3: land plays once on app open).
   machine.setMode('land');
@@ -364,11 +399,17 @@ async function boot() {
 
   await listen(EVENT_CHARACTER, (event) => machine.switchTo(event.payload));
   await listen(EVENT_ARM, (event) => machine.arm(event.payload));
-  await listen(EVENT_MUTE, (event) => {
-    soundMuted = event.payload;
+  await listen(EVENT_MUTE, (event) => sfx.setMuted(event.payload));
+  await listen(EVENT_HOOK, (event) => {
+    machine.applyHookEvent(event.payload);
+    announce(event.payload);
   });
-  await listen(EVENT_HOOK, (event) => machine.applyHookEvent(event.payload));
-  await listen(EVENT_MCP, (event) => machine.applyMcpCall(event.payload));
+  await listen(EVENT_MCP, (event) => {
+    machine.applyMcpCall(event.payload);
+    if (event.payload?.tool === 'notify') {
+      notifyNative(event.payload.args?.title ?? 'PixelPal', event.payload.args?.body ?? '');
+    }
+  });
 
   // The WebView's own context menu has no place on a desktop pet. Quitting
   // lives in the tray now, so right-clicking the pet does nothing at all.

@@ -10,6 +10,7 @@ mod hooks;
 mod injector;
 mod keytap;
 mod mcp;
+mod notify;
 mod overlay;
 mod state;
 mod status;
@@ -174,6 +175,13 @@ fn keytap_enabled(app: tauri::AppHandle) -> bool {
     app.state::<keytap::KeyTap>().is_running()
 }
 
+/// Delivers a notification: native banner (Focus-gated by macOS) plus whatever
+/// the overlay does locally — bubble, wave, alert sound.
+#[tauri::command]
+fn notify_native(app: tauri::AppHandle, title: String, body: String) -> notify::NotifyReport {
+    notify::post(&app, &title, &body)
+}
+
 #[tauri::command]
 fn injection_settings(app: tauri::AppHandle) -> Result<(bool, bool), String> {
     let state = app.state::<AppState>();
@@ -214,6 +222,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -259,6 +268,7 @@ pub fn run() {
             injection_settings,
             set_keytap_enabled,
             keytap_enabled,
+            notify_native,
         ])
         .setup(|app| {
             // No dock icon, no app menu — PixelPal is a menu-bar citizen.

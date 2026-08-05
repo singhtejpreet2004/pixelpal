@@ -8,6 +8,7 @@
 
 import { CHARACTERS, QUIPS, WEAPONS } from './characters.js';
 import { BUBBLE_MS, QUIP_MS } from './bubble.js';
+import { SILENT_SFX } from './sfx.js';
 
 /** `land` plays once over 7 ticks, then the hello bubble. */
 const LAND_TICKS = 7;
@@ -44,9 +45,26 @@ const CELEBRATE_MS = 2400;
 /** How long `freak` runs after a hit, before the pet composes itself. */
 const STRUCK_MS = 1500;
 const PANIC_MS = 1200;
+/** The notification wave: one full 6-frame loop at the 150 ms tick. */
+const WAVE_MS = 900;
 
 /** Moods `set_mood` accepts (HANDOFF §3b). */
 const MCP_MOODS = ['idle', 'think', 'work', 'sleep', 'irr', 'scared', 'celebrate'];
+
+/** One-shot played on entering a mode (HANDOFF §5). */
+const MODE_SOUNDS = {
+  land: 'land-thud',
+  sleep: 'zzz',
+  dance: 'confetti-fanfare',
+};
+/** Modes that run the keyboard clatter for as long as they last. */
+const CLATTER_MODES = new Set(['work', 'freak']);
+/** Which weapon makes which noise on a landed hit. */
+const WEAPON_SOUNDS = {
+  whip: 'whip-crack',
+  bat: 'bat-bonk',
+  slipper: 'slipper-slap',
+};
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -57,12 +75,14 @@ export class CompanionMachine {
    * @param {import('./bubble.js').Bubble} options.bubble speech bubble
    * @param {number} [options.sleepDelayMs]
    * @param {(weapon: string|null) => void} [options.onArmedChange]
+   * @param {import('./sfx.js').Sfx} [options.sfx] retro SFX; silent if omitted
    */
-  constructor({ companion, bubble, sleepDelayMs = DEFAULT_SLEEP_DELAY_MS, onArmedChange }) {
+  constructor({ companion, bubble, sleepDelayMs = DEFAULT_SLEEP_DELAY_MS, onArmedChange, sfx }) {
     this.companion = companion;
     this.bubble = bubble;
     this.sleepDelayMs = sleepDelayMs;
     this.onArmedChange = onArmedChange ?? (() => {});
+    this.sfx = sfx ?? SILENT_SFX;
 
     const now = Date.now();
     this.lastAct = now;
@@ -96,8 +116,26 @@ export class CompanionMachine {
   }
 
   setMode(mode, text, ms) {
+    const previous = this.companion.mode;
     this.companion.setMode(mode);
+    if (mode !== previous) this.#soundForMode(previous, mode);
     if (text !== undefined) this.say(text, ms);
+  }
+
+  /**
+   * All mode-driven audio lives here rather than being sprinkled through the
+   * transitions, so a mode reached by an unusual route still sounds right —
+   * every path into `work` gets the clatter, every path out of `sleep` stops
+   * the snoring.
+   */
+  #soundForMode(previous, next) {
+    if (CLATTER_MODES.has(previous) && !CLATTER_MODES.has(next)) this.sfx.stopClatter();
+    if (previous === 'sleep') this.sfx.stopSnore();
+
+    const oneShot = MODE_SOUNDS[next];
+    if (oneShot) this.sfx.play(oneShot);
+    if (CLATTER_MODES.has(next)) this.sfx.startClatter();
+    if (next === 'sleep') this.sfx.startSnore();
   }
 
   /** The mode to fall back to when nothing special is happening. */
@@ -128,6 +166,7 @@ export class CompanionMachine {
 
     if (mode === 'idle' && !this.busy && !armed && !this.bubble.visible && now > this.nextQuipAt) {
       this.nextQuipAt = now + QUIP_MIN_GAP_MS + Math.random() * QUIP_GAP_JITTER_MS;
+      this.sfx.play('quip-blip');
       this.say(pick(QUIPS[this.character]), QUIP_MS);
     }
 
@@ -340,18 +379,29 @@ export class CompanionMachine {
     if (!weapon) return null;
     this.lastAct = Date.now();
     this.resetDisarmTimer();
+    // The impact is heard before anything else happens — the hit lands locally
+    // and instantly, whatever the injector goes on to do (HANDOFF §3c).
+    if (WEAPON_SOUNDS[weapon]) this.sfx.play(WEAPON_SOUNDS[weapon]);
     const line = WEAPONS[weapon].hit;
     this.hold('freak', STRUCK_MS, line || undefined);
     return weapon;
   }
 
-  /** Claude needs the user: permission prompt, or waiting on input. */
+  /**
+   * Claude needs the user: permission prompt, or waiting on input.
+   *
+   * The attention animation is one full `irr` loop used as a wave — HANDOFF §4
+   * asks for "jump/wave, irr-style arm raise reused" — and it then settles into
+   * the `scared` hold the hook table specifies, because the pet stays anxious
+   * until you actually answer.
+   */
   attention(text) {
     this.holdUntil = 0;
     this.busy = true;
     this.busyMode = 'scared';
     this.lastAct = Date.now();
-    this.setMode('scared', text ?? 'hey! it needs you.');
+    this.sfx.play('bulb-ding');
+    this.hold('irr', WAVE_MS, text ?? 'hey! it needs you.');
   }
 
   /** A tool call came back failed. */
@@ -382,8 +432,8 @@ export class CompanionMachine {
         this.setMood(args.mood);
         break;
       case 'notify':
-        // Native notifications and the alert sound are M6; the bubble and the
-        // attention animation are all we can honestly do today.
+        // The bubble, the wave and the ding; main.js posts the native banner
+        // off the same event (HANDOFF §4 wants all four channels).
         this.attention(args.body ?? args.title);
         break;
       case 'celebrate':
