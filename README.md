@@ -78,7 +78,7 @@ Ask Claude to `say` something and your pet says it. Whip the pet and Claude find
 There is no signed release yet — **M8 (packaging + CI) is in progress**, so today the path is building it yourself. It takes one command and a coffee.
 
 ```bash
-git clone https://github.com/<you>/pixelpal.git
+git clone https://github.com/singhtejpreet2004/pixelpal.git
 cd pixelpal
 pnpm install
 pnpm build
