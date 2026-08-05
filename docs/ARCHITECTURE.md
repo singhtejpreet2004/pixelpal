@@ -165,6 +165,11 @@ window API, so the capability file needs `core:default` and nothing else. The
 frontend uses `withGlobalTauri` instead of `@tauri-apps/api` imports, which keeps
 the WebView bundler-free — `sprites.js` is dependency-free and stays that way.
 
+> **Still minimal, but no longer bare.** M5 added `dialog:allow-confirm`, the one
+> plugin permission, for the confirmation THE GUN shows before it ends a session.
+> The principle holds: a permission is added only when a specific feature cannot
+> work without it.
+
 ## M2 — state machine + menu bar
 
 ### The machine owns *when*, the renderer owns *what*
@@ -325,6 +330,12 @@ failure from stderr would have the pet panicking over harmless warnings. Reading
 stdin is skipped when it is a terminal, or running the shim by hand would block
 until Ctrl-D.
 
+> **Superseded in part.** `hooks.rs` now also installs `PostToolUseFailure` and
+> `StopFailure` specs that emit `error` directly, so the payload sniffing above
+> is the fallback rather than the primary mechanism — it still covers Claude Code
+> builds that do not emit those events. The reasoning is unchanged; only which
+> path fires first has moved.
+
 ### `PreToolUse` matches only working tools
 
 `Bash|Edit|Write`, not everything. Matching every tool would put the pet at its
@@ -351,6 +362,13 @@ confetti that really sells a celebration is M6/M7's job. `CELEBRATE_MS` and
 `PANIC_MS` are the one pair of timings not fixed by HANDOVER — the chat demo
 paces these by reply length, which the overlay has no equivalent of — so they
 are tuned to read clearly at the 150 ms tick.
+
+> **Superseded.** `done` now plays `dance`, choreographed in `companion.js` from
+> `irr`'s two *neutral* sway frames (0 and 2) plus a per-step bob — the anger
+> marks live on frames 1 and 3, which it simply never asks for. The frozen-sprite
+> principle is exactly the same; the result just reads as celebration rather than
+> as the irritation pose. The set of hand-tuned timings has also grown beyond a
+> pair: `STRUCK_MS` and `WAVE_MS` were tuned the same way.
 
 ## M4 — MCP server
 
