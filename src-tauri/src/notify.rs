@@ -55,6 +55,7 @@ pub fn post(app: &AppHandle, title: &str, body: &str) -> NotifyReport {
     let focus = focus_active();
 
     if !ensure_permission(app) {
+        eprintln!("[pixelpal] notification suppressed: permission not granted");
         return NotifyReport {
             delivered: false,
             focus_active: focus,
@@ -63,12 +64,21 @@ pub fn post(app: &AppHandle, title: &str, body: &str) -> NotifyReport {
     }
 
     match app.notification().builder().title(title).body(body).show() {
-        Ok(()) => NotifyReport { delivered: true, focus_active: focus, error: None },
-        Err(err) => NotifyReport {
-            delivered: false,
-            focus_active: focus,
-            error: Some(err.to_string()),
-        },
+        Ok(()) => {
+            eprintln!("[pixelpal] notification posted: {title}");
+            NotifyReport { delivered: true, focus_active: focus, error: None }
+        }
+        Err(err) => {
+            // stderr as well as the return value: under `tauri dev` the WebView
+            // console is behind Safari's Develop menu, and a notification that
+            // silently never appears is the hardest kind of bug to report.
+            eprintln!("[pixelpal] notification refused: {err}");
+            NotifyReport {
+                delivered: false,
+                focus_active: focus,
+                error: Some(err.to_string()),
+            }
+        }
     }
 }
 
