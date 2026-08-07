@@ -7,8 +7,7 @@
 [![Built with Tauri v2](https://img.shields.io/badge/built%20with-Tauri%20v2-24C8DB.svg)](https://tauri.app)
 [![Telemetry: none](https://img.shields.io/badge/telemetry-none-4C9A5A.svg)](#privacy--permissions)
 
-<!-- GIF: docs/media/hero.gif — 900x560, ~8s. The money shot: pet idle on the desktop, a Claude Code session in a terminal behind it; prompt submitted → think, tool runs → work at the laptop, response finishes → celebrate. -->
-> _[ GIF placeholder: the hero loop — a Claude Code session driving the pet ]_
+![Glimpse into the PixelPal verse](docs/media/display1.gif)
 
 ---
 
