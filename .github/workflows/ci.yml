@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    name: clippy, build, test
+    # Tauri, the injector and the key tap are all macOS-only (see README).
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      # pixelpal's build script (src-tauri/build.rs -> tauri_build::build())
+      # validates that the pixelpal-emit / pixelpal-mcp sidecars already exist
+      # under src-tauri/binaries/ before it will let the app crate compile —
+      # see docs/RELEASING.md. That gate runs for `cargo build`, `clippy` and
+      # `test` alike, so it has to happen first here exactly as it does locally.
+      - name: Stage CLI sidecars
+        run: node scripts/stage-sidecars.mjs
+
+      # cargo fmt is deliberately not run here. CONTRIBUTING.md documents that
+      # this repo is not fmt-clean on purpose: rustfmt would reflow the
+      # hand-laid comment blocks that carry this project's design rationale,
+      # and a repo-wide fmt pass is explicitly asked against. Clippy is the
+      # enforced gate instead ("must be warning-free before you open a PR").
+      - name: Clippy (workspace, warnings denied)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build workspace
+        run: cargo build --workspace
+
+      - name: Test
+        run: cargo test --workspace
